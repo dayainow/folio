@@ -806,3 +806,42 @@
   .wpWbsTools button:nth-last-child(2) { margin-left: 0; }
   .wpPeriod { flex-basis: 100%; order: 1; color: var(--muted-foreground); }
 }
+
+/* Keep user-selected palettes and high-contrast mode intact. */
+html:not(.dark, .high-contrast, .folio-custom-theme) .wp {
+  --jade: #007561;
+  --wash: #dcfaf1;
+  --background: #fff;
+  --card: #fff;
+  --foreground: #182c30;
+  --muted: #f2f7f7;
+  --muted-foreground: #52696e;
+  --border: #dfe9e8;
+  background: var(--background);
+  color: var(--foreground);
+}
+html:not(.dark, .high-contrast, .folio-custom-theme) .wp :is(.folio-brand-mark, button.wpPrimary) {
+  background: #51e4c0;
+  color: #073c35;
+  box-shadow: none;
+}
+html:not(.dark, .high-contrast, .folio-custom-theme) .wp button.wpPrimary:hover {
+  background: #34d9b2;
+}
+.wp dialog button[aria-label="닫기"] {
+  min-height: 44px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+.wp dialog form > .wpLine:is(:first-child, :last-child) {
+  position: sticky;
+  z-index: 1;
+  background: var(--card);
+  padding-block: 10px;
+  flex-wrap: wrap;
+}
+.wp dialog form > .wpLine:first-child { top: 0; }
+.wp dialog form > .wpLine:last-child { bottom: 0; }
+.wp dialog { overscroll-behavior: contain; }
+body:has(.wp dialog[open]) { overflow: hidden; }

@@ -92,6 +92,17 @@ export default function Projects() {
     fold([]);
   }
   const dialog = useRef<HTMLDialogElement>(null);
+  const initialTask = useRef<Task | null>(null);
+  const backdrop = useRef(false);
+  function dismiss() {
+    if (JSON.stringify(initialTask.current) !== JSON.stringify(edit) &&
+        !window.confirm("저장하지 않은 변경 사항을 버릴까요?")) return;
+    open(null);
+  }
+  function outside(panel: HTMLDialogElement, x: number, y: number) {
+    const r = panel.getBoundingClientRect();
+    return x < r.left || x >= r.right || y < r.top || y >= r.bottom;
+  }
   async function refresh() {
     setBusy(true);
     setError("");
@@ -115,8 +126,11 @@ export default function Projects() {
     });
   }, []);
   useEffect(() => {
-    if (edit) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (edit && !dialog.current?.open) {
+      initialTask.current = edit;
+      dialog.current?.showModal();
+      dialog.current?.scrollTo(0, 0);
+    } else if (!edit) dialog.current?.close();
   }, [edit]);
   function save(task: Task, discard = false) {
     undo(drafts);
@@ -873,7 +887,22 @@ export default function Projects() {
           )}
         </section>
       </div>
-      <dialog ref={dialog} onCancel={() => open(null)}>
+      <dialog
+        ref={dialog}
+        aria-label="업무 상세"
+        onCancel={(e) => { e.preventDefault(); dismiss(); }}
+        onPointerDown={(e) => {
+          backdrop.current = e.isPrimary && e.button === 0 &&
+            e.target === e.currentTarget && outside(e.currentTarget, e.clientX, e.clientY);
+        }}
+        onPointerCancel={() => { backdrop.current = false; }}
+        onClick={(e) => {
+          const fromOutside = backdrop.current;
+          backdrop.current = false;
+          if (fromOutside && e.target === e.currentTarget &&
+              outside(e.currentTarget, e.clientX, e.clientY)) dismiss();
+        }}
+      >
         {edit && (
           <form
             onSubmit={(e) => {
@@ -890,7 +919,7 @@ export default function Projects() {
               <button
                 type="button"
                 aria-label="닫기"
-                onClick={() => open(null)}
+                onClick={dismiss}
               >
                 <X size={18} />
               </button>
@@ -1046,6 +1075,7 @@ export default function Projects() {
                   초안 삭제
                 </button>
               )}
+              <button type="button" onClick={dismiss}>닫기</button>
               <button className="wpPrimary ml-auto">초안 저장</button>
             </div>
           </form>

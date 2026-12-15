@@ -135,3 +135,24 @@ test("예시 WBS에서 미배정과 일정 미정 필터가 번호와 상위 경
   await expect(table).toContainText("사용 안내서 작성");
   await expect(table).toContainText("2.3");
 });
+
+test("기본 테마와 업무 상세 닫기", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/projects");
+  await expect(page.locator("main.wp")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const add = page.getByRole("button", { name: "업무 추가", exact: true });
+  await expect(add).toHaveCSS("background-color", "rgb(81, 228, 192)");
+  await add.click();
+  const panel = page.getByRole("dialog", { name: "업무 상세" });
+  await expect(panel).toBeVisible();
+  await page.mouse.click(100, 220);
+  await expect(panel).toBeHidden();
+  await add.click();
+  await page.getByLabel("업무명").fill("작성 중");
+  page.once("dialog", (d) => d.dismiss());
+  await page.mouse.click(100, 220);
+  await expect(page.getByLabel("업무명")).toHaveValue("작성 중");
+  page.once("dialog", (d) => d.accept());
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
