@@ -14,7 +14,7 @@ concurrency:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
-  FOLIO_VERSION: "4.1.0"
+  FOLIO_VERSION: "4.2.0"
 
 jobs:
   quality:
@@ -58,6 +58,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-placeholder
           NEXT_PUBLIC_FOLIO_URL: http://localhost:3000
           FOLIO_VERSION: ${{ env.FOLIO_VERSION }}
+
+      - name: Verify standalone release metadata
+        run: node scripts/prepare-standalone.mjs && node scripts/release-check.mjs
 
       - name: Bundle size (budget fail)
         run: npm run bundle:size

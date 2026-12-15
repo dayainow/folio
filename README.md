@@ -4,7 +4,7 @@
 
 Folio에서 작업 내용을 일지에 남기고, 문서를 연결하고, 프로젝트의 진행 상황을 확인하세요. 프로젝트 화면에서는 하나의 업무 목록을 여섯 가지 방식으로 볼 수 있습니다.
 
-[빠른 시작](#빠른-시작) · [프로젝트 사용법](docs/projects.md) · [온보딩](docs/ONBOARDING.md) · [버전 이력](VERSION.md)
+[기업 도입 검토](docs/enterprise/README.md) · [English brief](docs/enterprise/README.en.md) · [빠른 시작](#빠른-시작) · [프로젝트 사용법](docs/projects.md) · [온보딩](docs/ONBOARDING.md) · [버전 이력](VERSION.md)
 
 ![제품 출시 예시 프로젝트의 WBS. 단계별 업무, 담당자, 일정과 진행률을 표시합니다.](screenshots/projects-wbs.png)
 

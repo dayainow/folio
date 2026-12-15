@@ -1,5 +1,7 @@
 # Folio 프로젝트
 
+[기업 도입 검토](enterprise/README.md) · [초안 백업과 새 기기 복원](enterprise/RECOVERY.md)
+
 `npm run dev:projects`로 실행한 후 [프로젝트 화면](http://127.0.0.1:3457/projects)을 연다. 연동 설정이 없거나 운영 빌드를 쓰면 예시 업무가 표시된다.
 
 ## 처음 사용하기

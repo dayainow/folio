@@ -42,6 +42,8 @@ import { withAncestors } from "./model";
 import { CompactSchedule } from "./compact-schedule";
 import { GithubLinks } from "./github-links";
 import "./projects.css";
+import { DraftTools } from "./draft-tools";
+import { readLocalDrafts, writeDrafts } from "./draft-backup";
 
 const views = ["대시보드", "칸반 보드", "WBS", "간트차트", "캘린더", "로드맵"];
 const icons = [
@@ -72,6 +74,7 @@ function load() {
 export default function Projects() {
   const [data, setData] = useState<Snapshot>({ rows: [], scopes: [], at: "" });
   const [drafts, setDrafts] = useState<Drafts>({});
+  const [storageError, warn] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [view, show] = useState(0),
@@ -95,8 +98,11 @@ export default function Projects() {
   const initialTask = useRef<Task | null>(null);
   const backdrop = useRef(false);
   function dismiss() {
-    if (JSON.stringify(initialTask.current) !== JSON.stringify(edit) &&
-        !window.confirm("저장하지 않은 변경 사항을 버릴까요?")) return;
+    if (
+      JSON.stringify(initialTask.current) !== JSON.stringify(edit) &&
+      !window.confirm("저장하지 않은 변경 사항을 버릴까요?")
+    )
+      return;
     open(null);
   }
   function outside(panel: HTMLDialogElement, x: number, y: number) {
@@ -109,7 +115,11 @@ export default function Projects() {
     try {
       const snapshot = await load();
       setData(snapshot);
-      sessionStorage.setItem(key + "data", JSON.stringify(snapshot));
+      try {
+        sessionStorage.setItem(key + "data", JSON.stringify(snapshot));
+      } catch {
+        /* Cache is optional. */
+      }
     } catch {
       setError("OpenProject 조회 실패 · 네트워크와 연동 설정을 확인하세요.");
     } finally {
@@ -117,12 +127,31 @@ export default function Projects() {
     }
   }
   useEffect(() => {
-    const cached = sessionStorage.getItem(key + "data");
-    const local = localStorage.getItem(key + "drafts");
     queueMicrotask(() => {
-      if (local) setDrafts(JSON.parse(local));
-      if (cached) setData(JSON.parse(cached));
-      else void refresh();
+      try {
+        const local = localStorage.getItem(key + "drafts");
+        if (local) setDrafts(readLocalDrafts(local));
+      } catch {
+        warn(
+          "초안을 읽을 수 없습니다. 브라우저 데이터를 지우지 말고 저장 권한과 백업을 확인하세요.",
+        );
+      }
+      try {
+        const cached = sessionStorage.getItem(key + "data");
+        if (cached) {
+          const snapshot = JSON.parse(cached);
+          if (
+            Array.isArray(snapshot?.rows) &&
+            Array.isArray(snapshot?.scopes)
+          ) {
+            setData(snapshot);
+            return;
+          }
+        }
+      } catch {
+        /* Fetch a fresh snapshot. */
+      }
+      void refresh();
     });
   }, []);
   useEffect(() => {
@@ -132,13 +161,27 @@ export default function Projects() {
       dialog.current?.scrollTo(0, 0);
     } else if (!edit) dialog.current?.close();
   }, [edit]);
+  function commitDrafts(next: Drafts) {
+    try {
+      writeDrafts(localStorage, key + "drafts", drafts, next);
+      setDrafts(next);
+      warn("");
+      return true;
+    } catch (e) {
+      warn(
+        e instanceof Error && !(e instanceof DOMException)
+          ? e.message
+          : "브라우저 저장 공간과 권한을 확인하세요. 초안은 변경되지 않았습니다.",
+      );
+      return false;
+    }
+  }
   function save(task: Task, discard = false) {
-    undo(drafts);
     const next = { ...drafts };
     if (discard) delete next[task.id];
     else next[task.id] = task;
-    localStorage.setItem(key + "drafts", JSON.stringify(next));
-    setDrafts(next);
+    if (!commitDrafts(next)) return;
+    undo(drafts);
     if (!discard && task.id < 0) {
       select(-2);
       search("");
@@ -173,8 +216,12 @@ export default function Projects() {
   const scheduled = visible.filter((t) => t.start || t.end);
   const unscheduled = visible.filter((t) => !t.start && !t.end);
   const unassigned = visible.filter((t) => !t.owner);
-  const wbsRows = focus === "미배정" ? unassigned :
-    focus === "일정 미정" ? unscheduled : visible;
+  const wbsRows =
+    focus === "미배정"
+      ? unassigned
+      : focus === "일정 미정"
+        ? unscheduled
+        : visible;
   const done = visible.filter((t) => t.status === "Done").length;
   const review = visible.filter((t) => t.status === "Review");
   const days = monthDays(month);
@@ -270,7 +317,10 @@ export default function Projects() {
                 <button
                   key={v}
                   aria-pressed={view === i}
-                  onClick={() => { setFocus("전체"); show(i); }}
+                  onClick={() => {
+                    setFocus("전체");
+                    show(i);
+                  }}
                 >
                   <I size={17} />
                   {v}
@@ -383,13 +433,29 @@ export default function Projects() {
               ))}
             </select>
           </div>
+          {data.at && (data.example || data.source) && (
+            <DraftTools
+              key={data.at}
+              data={data}
+              workspace={key}
+              drafts={drafts}
+              restore={(next) => {
+                if (Object.keys(drafts).length || !commitDrafts(next))
+                  throw Error(
+                    "복원하지 못했습니다. 기존 초안과 저장 공간을 확인하세요.",
+                  );
+                undo(drafts);
+                switchScope(-2);
+                show(2);
+              }}
+            />
+          )}
+          {!edit && storageError && <p role="alert">{storageError}</p>}
           {previous && (
             <button
               className="wpUndo"
               onClick={() => {
-                localStorage.setItem(key + "drafts", JSON.stringify(previous));
-                setDrafts(previous);
-                undo(null);
+                if (commitDrafts(previous)) undo(null);
               }}
             >
               ↶ 마지막 초안 변경 취소
@@ -603,8 +669,14 @@ export default function Projects() {
                       "일정 미정": unscheduled.length,
                       미배정: unassigned.length,
                     }).map(([name, count]) => (
-                      <button key={name} aria-pressed={focus === name}
-                        onClick={() => { setFocus(name); fold([]); }}>
+                      <button
+                        key={name}
+                        aria-pressed={focus === name}
+                        onClick={() => {
+                          setFocus(name);
+                          fold([]);
+                        }}
+                      >
                         {name} · {count}
                       </button>
                     ))}
@@ -655,7 +727,9 @@ export default function Projects() {
                               <span className="w-4 shrink-0" />
                             )}
                             <button onClick={() => open(t)}>
-                              <small className="wpNumber">{wbs.get(t.id)}</small>{" "}
+                              <small className="wpNumber">
+                                {wbs.get(t.id)}
+                              </small>{" "}
                               {!wbsRows.includes(t) && "상위 · "}
                               {label(t)}
                             </button>
@@ -666,13 +740,19 @@ export default function Projects() {
                           <span>{t.effort ? hours(t.effort) + "h" : "—"}</span>
                           <span className="wpPercent">
                             {t.progress}%
-                            <progress max={100} value={t.progress} aria-label={t.title + " 진행률"} />
+                            <progress
+                              max={100}
+                              value={t.progress}
+                              aria-label={t.title + " 진행률"}
+                            />
                           </span>
                         </div>
                       ),
                     )}
                   </div>
-                  {!wbsRows.length && <p role="status">조건에 맞는 업무가 없습니다.</p>}
+                  {!wbsRows.length && (
+                    <p role="status">조건에 맞는 업무가 없습니다.</p>
+                  )}
                 </article>
               )}
               {(view === 3 || view === 4) && (
@@ -890,17 +970,29 @@ export default function Projects() {
       <dialog
         ref={dialog}
         aria-label="업무 상세"
-        onCancel={(e) => { e.preventDefault(); dismiss(); }}
-        onPointerDown={(e) => {
-          backdrop.current = e.isPrimary && e.button === 0 &&
-            e.target === e.currentTarget && outside(e.currentTarget, e.clientX, e.clientY);
+        onCancel={(e) => {
+          e.preventDefault();
+          dismiss();
         }}
-        onPointerCancel={() => { backdrop.current = false; }}
+        onPointerDown={(e) => {
+          backdrop.current =
+            e.isPrimary &&
+            e.button === 0 &&
+            e.target === e.currentTarget &&
+            outside(e.currentTarget, e.clientX, e.clientY);
+        }}
+        onPointerCancel={() => {
+          backdrop.current = false;
+        }}
         onClick={(e) => {
           const fromOutside = backdrop.current;
           backdrop.current = false;
-          if (fromOutside && e.target === e.currentTarget &&
-              outside(e.currentTarget, e.clientX, e.clientY)) dismiss();
+          if (
+            fromOutside &&
+            e.target === e.currentTarget &&
+            outside(e.currentTarget, e.clientX, e.clientY)
+          )
+            dismiss();
         }}
       >
         {edit && (
@@ -916,11 +1008,7 @@ export default function Projects() {
                 {edit.id > 0 ? "#" + edit.id : "새 업무"} ·{" "}
                 {kinds[edit.kind] || edit.kind}
               </h2>
-              <button
-                type="button"
-                aria-label="닫기"
-                onClick={dismiss}
-              >
+              <button type="button" aria-label="닫기" onClick={dismiss}>
                 <X size={18} />
               </button>
             </div>
@@ -1070,12 +1158,15 @@ export default function Projects() {
               이 브라우저에만 저장됩니다. OpenProject는 변경되지 않습니다.
             </small>
             <div className="wpLine">
+              {storageError && <p role="alert">{storageError}</p>}
               {drafts[edit.id] && (
                 <button type="button" onClick={() => save(edit, true)}>
                   초안 삭제
                 </button>
               )}
-              <button type="button" onClick={dismiss}>닫기</button>
+              <button type="button" onClick={dismiss}>
+                닫기
+              </button>
               <button className="wpPrimary ml-auto">초안 저장</button>
             </div>
           </form>

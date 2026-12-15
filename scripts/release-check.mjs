@@ -33,6 +33,15 @@ for (const relative of [
   await access(path.join(root, relative)).catch(() => failures.push(`패키지 파일 누락: ${relative}`))
 }
 
+try {
+  const release = JSON.parse(await readFile(path.join(root, '.next/standalone/release.json'), 'utf8'))
+  if (release.version !== packageJson.version || release.name !== packageJson.name) {
+    failures.push('standalone 패키지의 이름 또는 버전이 package.json과 다릅니다.')
+  }
+} catch {
+  failures.push('standalone release.json을 읽을 수 없습니다.')
+}
+
 for (const warning of warnings) console.warn(`WARN ${warning}`)
 if (failures.length) {
   for (const failure of failures) console.error(`FAIL ${failure}`)

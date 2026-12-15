@@ -845,3 +845,9 @@ html:not(.dark, .high-contrast, .folio-custom-theme) .wp button.wpPrimary:hover 
 .wp dialog form > .wpLine:last-child { bottom: 0; }
 .wp dialog { overscroll-behavior: contain; }
 body:has(.wp dialog[open]) { overflow: hidden; }
+
+.wp .draftTools { margin:12px 0; font-size:14px; overflow-wrap:anywhere; }
+.wp .draftTools summary { color:var(--jade); font-size:14px; font-weight:600; width:fit-content; }
+.wp .draftTools :is(button,label) { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:40px; max-width:100%; margin-right:12px; }
+.wp .draftTools :is(small,input) { display:block; max-width:100%; margin-block:6px; }
+.wp .draftTools [role=status]:not(:empty) { margin-block:10px; font-weight:600; }
