@@ -694,6 +694,9 @@ export default function Home() {
                 className="absolute -right-2 top-0 h-1 w-1 rotate-45 rounded-[1px] bg-[var(--folio-jade)]"
               />
             </span>
+            <a href="/projects" className="flex items-center gap-1 text-sm font-semibold text-[var(--folio-jade)]">
+              <FolderKanban size={16} />프로젝트
+            </a>
           </div>
 
           <nav aria-label={t('nav.main')} className="hidden min-w-0 flex-1 md:block">

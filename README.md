@@ -1,28 +1,87 @@
 # Folio
 
-![Dashboard](screenshots/dashboard.png)
+**개발 일지부터 출시 계획까지 한곳에서 관리하는 로컬 우선 워크스페이스**
 
-**프로젝트의 기록, 한 곳에서.** · **v4.2.0**
+Folio에서 작업 내용을 일지에 남기고, 문서를 연결하고, 프로젝트의 진행 상황을 확인하세요. 프로젝트 화면에서는 하나의 업무 목록을 여섯 가지 방식으로 볼 수 있습니다.
 
-Folio는 개발자의 일지·문서·일정·프로세스를 하나로 묶는 워크스페이스입니다.
-Obsidian으로 메모하고, Notion으로 문서를 관리하고, Jira로 일정을 tracking하는 흐름을,
-**한 화면에서**, **한 도구에서** 끝낼 수 있습니다.
+[빠른 시작](#빠른-시작) · [프로젝트 사용법](docs/projects.md) · [온보딩](docs/ONBOARDING.md) · [버전 이력](VERSION.md)
 
----
+![제품 출시 예시 프로젝트의 WBS. 단계별 업무, 담당자, 일정과 진행률을 표시합니다.](screenshots/projects-wbs.png)
 
-## 왜 Folio인가?
+## 빠른 시작
 
-| 도구 | 역할 |
+Node.js 22와 npm을 사용합니다. 아래 명령은 현재 브랜치의 저장소 루트에서 실행하세요.
+
+```bash
+npm ci
+npm run dev:projects
+```
+
+[프로젝트 열기](http://127.0.0.1:3457/projects) · [일지와 문서 열기](http://127.0.0.1:3457/)
+
+별도 계정이나 API 키 없이 예시 업무 10건으로 시작합니다. 기존 `npm run dev` 명령을 사용하면 [3456 포트](http://localhost:3456/projects)에서 열립니다.
+
+## 프로젝트
+
+| 확인할 내용 | 보기 | 사용 방법 |
+|---|---|---|
+| 전체 진행 상황 | 대시보드 | 상태별 업무 수와 일정 미정 항목을 확인합니다. |
+| 지금 진행 중인 작업 | 칸반 보드 | 카드를 다른 열로 옮기거나 상세 창에서 상태를 바꿉니다. |
+| 빠진 일정이나 담당자 | WBS | **일정 미정** 또는 **미배정**을 선택합니다. 상위 경로와 계층 번호가 유지됩니다. |
+| 업무별 기간 | 간트차트 | 월을 이동하며 업무 기간과 마일스톤을 확인합니다. |
+| 날짜별 업무 | 캘린더 | 날짜를 선택해 초안을 만들고, 모바일에서 미정 업무를 배치합니다. |
+| 단계별 목표 | 로드맵 | 단계별 마일스톤과 하위 업무를 펼쳐봅니다. |
+
+![같은 예시 업무를 대기, 진행 중, 검토, 완료로 나눈 칸반 보드](screenshots/projects-board.png)
+
+**저장 범위** · `/projects`에서 변경한 업무는 현재 브라우저의 **내 초안**에 저장됩니다. 다른 기기나 팀원에게 자동 공유되지 않습니다. 브라우저 데이터를 지우면 초안도 사라집니다.
+
+**선택 연동** · 공개 GitHub 저장소의 이슈·PR·커밋을 업무에 연결할 수 있습니다. OpenProject 조회는 별도 Python 클라이언트가 있는 로컬 개발 환경에서만 지원하며 원본에 쓰지 않습니다. [설정과 제한 사항](docs/projects.md)을 확인하세요.
+
+## 일지와 문서
+
+![Folio 일지 화면](screenshots/dashboard.png)
+
+날짜별 기록에 태그를 붙이고 Markdown 문서를 위키 링크로 연결할 수 있습니다. 검색은 `Cmd/Ctrl + K`로 엽니다. [저장 방식과 첫 설정](docs/GETTING-STARTED.md)에서 로컬 저장과 선택형 연동을 확인하세요.
+
+## 사용 가이드
+
+| 주제 | 문서 |
 |------|------|
-| **Obsidian** | 개인 메모, 생각 정리, 지식 그래프 |
-| **Notion** | 팀 공통 문서, 정책, 가이드 |
-| **Jira** | 프로젝트 일정, 이슈 트래킹 |
-| **Folio** | **이 셋을 하나의 워크스페이스로 통합** |
-
-로컬 우선으로 바로 시작해 팀 공유·MCP·선택형 Beacon 확장까지 연결할 수 있습니다.
-데이터는 기본적으로 브라우저에 저장되며, 필요할 때 Supabase 또는 Beacon으로 확장하고 Markdown/CSV/JSON/ZIP으로 내보낼 수 있습니다.
+| **내부 사용 가이드** | [docs/INTERNAL.md](docs/INTERNAL.md) |
+| 설치·시작 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) |
+| **기여 가이드** | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) |
+| **MCP 가이드** | [docs/MCP-GUIDE.md](docs/MCP-GUIDE.md) |
+| MCP 레퍼런스 | [docs/MCP.md](docs/MCP.md) |
+| 아키텍처 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 배포 | [docs/DEPLOY.md](docs/DEPLOY.md) |
+| Beacon 연동 | [docs/BEACON.md](docs/BEACON.md) |
+| 접근성 | [docs/A11Y.md](docs/A11Y.md) |
+| API 레퍼런스 | [docs/API.md](docs/API.md) |
+| 버전 이력 | [VERSION.md](VERSION.md) |
+| **플러그인** | [docs/plugins/README.md](docs/plugins/README.md) |
+| **보안** | [docs/SECURITY.md](docs/SECURITY.md) |
 
 ---
+
+## 개발
+
+```bash
+npm run build
+npm run lint          # --max-warnings 0
+npm run typecheck
+npm run qa:smoke
+npm run runbook:backup
+```
+
+자세한 내용은 **[기여 가이드](docs/CONTRIBUTING.md)**를 참고하세요.
+
+---
+
+<details>
+<summary>기존 기능별 안내와 릴리스 기록 펼치기</summary>
+
+이전 릴리스의 사용법과 당시 시험 결과입니다. 현재 프로젝트 화면의 설정은 [프로젝트 사용법](docs/projects.md)을 참고하세요.
 
 ## 전체 기능 요약
 
@@ -126,29 +185,6 @@ Phase 32 상세: **P60** PDF/HTML/MD · 공유 링크(암호·만료·추적) ·
 Phase 31 상세: **P59** 문서 스냅샷 · Diff · 복원/체크아웃 · 5분 자동 · `8abaf92`  
 Phase 30 상세: **P58** 폴더/트리 · 캘린더 · 목록 · 통계 · 작성/보기 · bulk · UI/UX(에디터·웰컴·버튼·사이드바)  
 이력: [VERSION.md](VERSION.md) · 테마: [docs/THEMES.md](docs/THEMES.md) · 단축키: [docs/SHORTCUTS.md](docs/SHORTCUTS.md) · 리포트: [docs/REPORTS.md](docs/REPORTS.md)
-
----
-
-## 빠른 시작
-
-```bash
-git clone https://github.com/dayainow/folio.git
-cd folio
-npm install
-npm run dev
-```
-
-브라우저에서 `http://localhost:3000` 열기.  
-환경변수: [docs/env.example](docs/env.example) · 상세: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
-
-품질 검사:
-
-```bash
-npm run lint && npm run typecheck && npm run test && npm run qa:smoke
-npm run test:coverage   # lib 커버리지 (P55 목표 80%)
-npm run test:e2e        # Playwright a11y 스모크 (빌드·start 필요)
-npm run bundle:size     # 번들 사이즈 · 성능 예산
-```
 
 ---
 
@@ -1071,47 +1107,13 @@ Folio는 동시 편집 충돌 해결에 **[Yjs](https://yjs.dev/)** CRDT를 사�
 
 ## 가이드 (처음 쓰는 분)
 
-앱 헤더 **가이드** → [`/guide`](http://localhost:3000/guide) 또는 아래 문서:
+앱 헤더 **가이드** → [`/guide`](http://localhost:3456/guide) 또는 아래 문서:
 
 | 문서 | 내용 |
 |------|------|
 | **[온보딩 10분](docs/ONBOARDING.md)** | Folio 열기 → 저장 모드 → 일지 → 태그 → 문서 → 일정 |
 | **[기능 상세](docs/FEATURES.md)** | 일지·문서·일정·프로세스·검색·저장·내보내기·MCP |
 | **[문제 해결](docs/TROUBLESHOOTING.md)** | 저장/로그인/Beacon/PWA/데이터 복구 |
-
----
-
-## 사용 가이드
-
-| 주제 | 문서 |
-|------|------|
-| **내부 사용 가이드** | [docs/INTERNAL.md](docs/INTERNAL.md) |
-| 설치·시작 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) |
-| **기여 가이드** | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) |
-| **MCP 가이드** | [docs/MCP-GUIDE.md](docs/MCP-GUIDE.md) |
-| MCP 레퍼런스 | [docs/MCP.md](docs/MCP.md) |
-| 아키텍처 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| 배포 | [docs/DEPLOY.md](docs/DEPLOY.md) |
-| Beacon 연동 | [docs/BEACON.md](docs/BEACON.md) |
-| 접근성 | [docs/A11Y.md](docs/A11Y.md) |
-| API 레퍼런스 | [docs/API.md](docs/API.md) |
-| 버전 이력 | [VERSION.md](VERSION.md) |
-| **플러그인** | [docs/plugins/README.md](docs/plugins/README.md) |
-| **보안** | [docs/SECURITY.md](docs/SECURITY.md) |
-
----
-
-## 개발
-
-```bash
-npm run build
-npm run lint          # --max-warnings 0
-npm run typecheck
-npm run qa:smoke
-npm run runbook:backup
-```
-
-자세한 내용은 **[기여 가이드](docs/CONTRIBUTING.md)**를 참고하세요.
 
 ---
 
@@ -1161,13 +1163,11 @@ npm run runbook:backup
 
 ---
 
+</details>
+
 ## 라이선스
 
 Copyright (c) dayainow. All rights reserved.
 
-본 저장소는 private 프로젝트입니다. 사전 허가 없이 복제·재배포·상업적 이용을 할 수 없습니다.
+사전 허가 없이 복제·재배포·상업적 이용을 할 수 없습니다.
 기여 시 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)를 따라 주세요.
-
----
-
-**Folio** — 프로젝트의 기록, 한 곳에서. · v4.2.0
