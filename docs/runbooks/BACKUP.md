@@ -1,5 +1,7 @@
 # 백업 · 복구 런북 (Backup / Restore)
 
+> 아래 일반 백업에는 `/projects`의 업무 초안이 포함되지 않는다. [초안 복구 절차](../enterprise/RECOVERY.md)를 별도로 수행한다. 아래 목표 시간은 초안에 적용되지 않는다.
+
 Supabase · Beacon · localStorage 데이터 백업과 복구. (P22 · **v2.0 갱신**)
 
 ### RPO / RTO (목표)
