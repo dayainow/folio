@@ -80,6 +80,15 @@ const withPWA = withPWAInit({
 })
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    const target = process.env.FOLIO_TEAM_PROJECT_URL
+    if (process.env.NODE_ENV === 'development' && target && new URL(target).protocol === 'https:') {
+      return [{ source: '/projects', destination: target, permanent: false }]
+    }
+    const port = process.env.FOLIO_LOCAL_PROJECT_PORT
+    if (process.env.NODE_ENV !== 'development' || !port || !/^\d{4,5}$/.test(port)) return []
+    return [{ source: '/projects', destination: `http://127.0.0.1:${port}/projects`, permanent: false }]
+  },
   output: 'standalone',
   poweredByHeader: false,
   // Next 16: next-pwa(webpack)와 turbopack 공존 경고 억제

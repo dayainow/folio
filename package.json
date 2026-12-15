@@ -3,6 +3,7 @@
   "version": "4.2.0",
   "private": true,
   "scripts": {
+    "dev:projects": "next dev -H 127.0.0.1 -p 3457",
     "dev": "next dev -p 3456",
     "build": "next build --webpack",
     "start": "node scripts/start-standalone.mjs",
