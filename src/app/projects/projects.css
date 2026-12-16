@@ -764,6 +764,16 @@
   .wpPeriod { flex-basis: 100%; order: 1; color: var(--muted-foreground); }
 }
 
+.wp .wpTools .wpExport, .wp .wpTry {
+  color:var(--jade); font-size:13px; font-weight:600;
+}
+.wp .wpExport:disabled { opacity:.55; cursor:default; }
+.wp .wpTry:hover, .wp .wpExport:hover { text-decoration:underline; }
+@media(max-width:800px) {
+  .wp .wpTools strong { grid-column:1; }
+  .wp .wpTools .wpExport { grid-column:2; justify-self:end; min-height:36px; }
+}
+
 /* Keep user-selected palettes and high-contrast mode intact. */
 html:not(.dark, .high-contrast, .folio-custom-theme) .wp {
   --jade: #075d87;

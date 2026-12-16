@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard,
+  Download,
   Columns3,
   Network,
   ChartGantt,
@@ -42,8 +43,10 @@ import { CompactSchedule } from "./compact-schedule";
 import { GithubLinks } from "./github-links";
 import "./projects.css";
 import { Insights } from "./insights-panel";
+import { downloadTasks } from "./project-csv";
 import { palette } from "./insights";
 
+const preview = process.env.NEXT_PUBLIC_FOLIO_PREVIEW === "1";
 const views = ["대시보드", "칸반 보드", "WBS", "간트차트", "캘린더", "로드맵"];
 const icons = [
   LayoutDashboard,
@@ -344,6 +347,14 @@ export default function Projects() {
                 : data.scopes[scope]?.name || "전체 업무"}{" "}
               · {visible.length}
             </strong>
+            <button
+              className="wpExport"
+              disabled={!(view === 2 ? wbsRows : visible).length}
+              onClick={() => downloadTasks(view === 2 ? wbsRows : visible)}
+              title="조회 조건에 맞는 업무 목록을 CSV로 저장합니다. 설명은 제외됩니다."
+            >
+              <Download size={15} /> CSV 다운로드
+            </button>
             <label className="ml-auto">
               <Search size={15} />
               <input
@@ -398,8 +409,16 @@ export default function Projects() {
           )}
           {data.example && (
             <p>
-              예시 데이터입니다. OpenProject 연동은 로컬 개발 환경에서 설정할 수
-              있습니다.
+              {preview ? (
+                <>오프라인 체험판 · 탭을 닫거나 새로고침하면 변경 내용이 사라집니다.{" "}</>
+              ) : "예시 데이터입니다. "}
+              {view === 0 && (
+                <button className="wpTry" onClick={() => {
+                  switchScope(-1);
+                  setFocus("일정 미정");
+                  show(2);
+                }}>WBS에서 일정 미정 업무 찾기 →</button>
+              )}
             </p>
           )}
           {error && <p role="alert">{error}</p>}
@@ -410,8 +429,7 @@ export default function Projects() {
           )}
           {draftCount > 0 && (
             <p>
-              이 브라우저의 초안 {draftCount}건을 포함합니다. 서버에는 반영되지
-              않습니다.
+              초안 {draftCount}건을 포함합니다. {preview ? "목록을 보관하려면 CSV를 다운로드하세요." : "이 브라우저에만 저장됩니다."}
             </p>
           )}
           {!visible.length ? (
@@ -1015,7 +1033,7 @@ export default function Projects() {
               />
             </label>
             <small>
-              이 브라우저에만 저장됩니다. OpenProject는 변경되지 않습니다.
+              {preview ? "체험판 초안은 이 탭에서 새로고침 전까지만 유지됩니다." : "이 브라우저에만 저장됩니다. OpenProject는 변경되지 않습니다."}
             </small>
             <div className="wpLine">
               {drafts[edit.id] && (

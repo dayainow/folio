@@ -6,20 +6,26 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dayainow/folio/archive/refs/pull/3/head.zip"><strong>Folio 소스 ZIP 다운로드 ↓</strong></a>
-  &nbsp; · &nbsp; <a href="#빠른-시작">설치 방법</a>
+  <a href="https://github.com/dayainow/folio/raw/30e1ff193dfc4d43bed6308770e13f1f177b0de4/demo/Folio.zip"><strong>설치 없이 체험하기 ↓</strong></a>
+  &nbsp; · &nbsp; <a href="#빠른-시작">내 PC에서 계속 쓰기</a>
   &nbsp; · &nbsp; <a href="#출시-전-점검">예시 따라 하기</a>
+  &nbsp; · &nbsp; <a href="README.en.md">English</a>
 </p>
 
-<p align="center">Node.js 22 · 계정과 API 키 없이 실행 · 제품 출시 예시 업무 10건 포함</p>
+<p align="center">ZIP을 풀고 <code>Folio.html</code>을 열어보세요. 계정도 서버도 필요 없습니다.<br>
+제품 출시 업무 10건이 들어 있습니다. 체험판은 새로고침하면 초기화됩니다.</p>
 
 ![Folio 대시보드. 출시 업무 10건 중 검토 대기 1건, 일정 미정 1건, 완료 3건과 일별 일정, 마감 히트맵, 업무 계층이 보입니다.](screenshots/projects-dashboard.png)
 
 **이번 주에 마감이 몰린 날은 언제일까요?** 히트맵에서 날짜를 누르면 그날 마감하는 업무가 열립니다. 검토를 기다리는 일이 궁금하면 도넛 차트에서 **검토**를 선택하세요. 목록에서 바로 업무를 열어 일정과 진행률을 바꿀 수 있습니다.
 
+**첫 번째로 해볼 일**은 일정이 비어 있는 업무를 찾는 겁니다. 대시보드에서 **WBS에서 일정 미정 업무 찾기**를 누르면 해당 업무와 상위 단계가 함께 열립니다. **CSV 다운로드**를 누르면 필터에 맞는 업무만 파일로 남길 수 있습니다. [체험판 소스와 검증 방법](demo/README.md)
+
 ## 빠른 시작
 
-1. [Node.js 22](https://nodejs.org/en/download)와 npm을 준비하고 [예시 화면과 같은 버전의 ZIP](https://github.com/dayainow/folio/archive/refs/pull/3/head.zip)을 내려받아 압축을 풉니다.
+체험판에서 바꾼 내용은 탭을 닫거나 새로고침하면 사라집니다. 프로젝트 초안을 계속 보관하거나 일지와 문서를 쓰려면 아래 방법으로 전체 앱을 실행하세요. 체험판의 CSV는 목록 확인용이며 전체 앱에 초안을 자동으로 옮겨주지는 않습니다.
+
+1. [Node.js 22](https://nodejs.org/en/download)와 npm을 준비하고 [예시 화면과 같은 버전의 ZIP](https://github.com/dayainow/folio/archive/30e1ff193dfc4d43bed6308770e13f1f177b0de4.zip)을 내려받아 압축을 풉니다.
 2. `package.json`이 있는 폴더에서 터미널을 열고 아래 두 줄을 실행합니다.
 
 ```bash
@@ -31,7 +37,7 @@ npm run dev:projects
 
 다음부터는 같은 폴더에서 `npm run dev:projects`만 실행하세요. 종료할 때는 터미널에서 `Ctrl+C`를 누릅니다.
 
-> **내가 바꾼 내용은 어디에 저장되나요?**<br>
+> **전체 앱에서 바꾼 내용은 어디에 저장되나요?**<br>
 > 프로젝트에서 **초안 저장**을 누르면 지금 쓰는 브라우저의 **내 초안**에 남습니다. 같은 브라우저와 주소로 다시 열어 보세요. 다른 기기나 팀원에게 자동으로 공유되지 않으며, 사이트 데이터를 지우면 초안도 삭제됩니다.
 
 ## 출시 전 점검
