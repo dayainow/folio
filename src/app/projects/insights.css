@@ -1,0 +1,540 @@
+.wp .insights {
+  margin: 24px 0 8px;
+  --sea: #0982bc;
+  --bar-sky: #61c8f2;
+}
+.wp .vizHead,
+.wp .vizPanel h3,
+.wp .vizFoot,
+.wp .vizPeriod,
+.wp .vizResult > div,
+.wp .vizFoot span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wp .vizHead {
+  margin-bottom: 14px;
+}
+.wp .vizHead h2,
+.wp .vizPanel h3 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 17px;
+}
+.wp .vizHead h2 {
+  font-size: 20px;
+}
+.wp .vizPanel h3 small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.wp .vizPanel h3 svg {
+  color: var(--jade);
+}
+
+.wp .vizPeriod button,
+.wp .vizResult button {
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 7px;
+}
+
+.wp .vizGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.wp .vizPanel,
+.wp .vizResult {
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+.wp .vizPeriod {
+  margin: 12px 0 2px;
+  font-size: 14px;
+  gap: 2px;
+}
+.wp .vizPeriod button {
+  display: inline-flex;
+  padding: 7px;
+  align-items: center;
+}
+.wp .vizPeriod button:last-child,
+.wp .vizResult > div button {
+  margin-left: auto;
+  color: var(--jade);
+}
+.wp .vizPlot {
+  height: 158px;
+  position: relative;
+  margin: 4px 13px;
+}
+.wp .vizPlot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wp .vizPlot button {
+  position: absolute;
+  top: 0;
+  width: calc(100% / 21);
+  height: 100%;
+  transform: translateX(-50%);
+  padding: 0;
+}
+.wp .vizPlot i {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sea);
+}
+.wp .vizPlot i.isPeak {
+  box-shadow: 0 0 0 5px #39bafa33;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--card);
+}
+.wp .vizAxis,
+.wp .vizFoot {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.wp .vizFoot {
+  margin-top: 10px;
+}
+.wp .vizFoot button {
+  color: var(--jade);
+  font-size: 13px;
+}
+.wp .pieInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 12px;
+  min-height: 235px;
+}
+.wp .piePlot {
+  position: relative;
+  width: 54%;
+  max-width: 216px;
+  aspect-ratio: 1;
+}
+.wp .piePlot circle[stroke-dasharray] {
+  cursor: pointer;
+}
+.wp .piePlot div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.wp .piePlot strong {
+  font-size: clamp(22px, 2.6vw, 36px);
+  line-height: 1.2;
+  color: var(--foreground);
+}
+.wp .pieKey {
+  flex: 1;
+  max-width: 180px;
+  min-width: 103px;
+}
+.wp .pieKey button {
+  display: flex;
+  width: 100%;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 2px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.wp .pieKey i,
+.wp .vizFoot i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.wp .pieKey b {
+  margin-left: auto;
+}
+.wp .vizGrid .vizHeat {
+  grid-column: 1;
+}
+.wp .vizGrid .vizFlow {
+  grid-column: 2;
+}
+.wp .heatCells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+  margin-top: 14px;
+}
+.wp .heatCells button {
+  padding: 5px 0;
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wp .vizHeat [data-level="0"] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.wp .vizHeat [data-level="1"] {
+  background: #d3f5fb;
+  color: #15405c;
+}
+.wp .vizHeat [data-level="2"] {
+  background: #87deef;
+  color: #153940;
+}
+.wp .vizHeat [data-level="3"] {
+  background: #65b6ee;
+  color: #172a40;
+}
+.wp .vizHeat [data-level="4"] {
+  background: #615ab3;
+  color: #fff;
+}
+.wp .vizHeat button[aria-current="date"] {
+  outline: 2px solid var(--jade);
+  outline-offset: 1px;
+}
+/* 업무 연결은 관계별로 묶고 업무명과 담당자, 마감을 한 줄로 맞춘다. */
+.wp .vizFlow {
+  container-type: inline-size;
+}
+.wp .flowHeader,
+.wp .flowChoose,
+.wp .flowBack,
+.wp .flowOpen {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wp .flowHeader h3 {
+  margin-right: auto;
+}
+.wp .flowHeader h3 small {
+  margin-left: 4px;
+}
+.wp .flowChoose,
+.wp .flowBack {
+  position: relative;
+  color: var(--jade);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 32px;
+  white-space: nowrap;
+}
+.wp .flowBack {
+  padding: 0 7px;
+}
+.wp .flowChoose select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.wp .flowChoose:focus-within {
+  outline: 2px solid var(--jade);
+}
+.wp .vizGraph {
+  --label: 64px;
+  --open: 32px;
+  --columns: minmax(0, 1fr) 18% 52px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wp .flowColumns,
+.wp .flowTask {
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+}
+.wp .flowColumns {
+  padding: 4px var(--open) 8px var(--label);
+  font-size: 13px;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+}
+.wp .vizStage {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  font-size: 14px;
+  position: relative;
+}
+.wp .vizStage > div > small,
+.wp .flowLabel {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  color: var(--muted-foreground);
+}
+.wp .flowLabel {
+  gap: 9px;
+  font-size: 13px;
+}
+.wp .flowLabel::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted-foreground);
+  background: var(--card);
+  z-index: 1;
+}
+.wp .vizStage:not(:last-of-type)::before {
+  position: absolute;
+  content: "";
+  top: 23px;
+  bottom: -23px;
+  left: 8px;
+  width: 1px;
+  background: var(--border);
+}
+.wp .mainStage .flowLabel::before {
+  background: var(--jade);
+  border-color: var(--jade);
+  box-shadow: 0 0 0 4px var(--wash);
+}
+.wp .mainStage .flowLabel,
+.wp .mainStage .flowName {
+  color: var(--jade);
+  font-weight: 600;
+}
+.wp .flowRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--open);
+}
+.wp .flowTask {
+  min-height: 46px;
+  padding: 9px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.wp .flowName {
+  word-break: keep-all;
+}
+.wp .flowName span {
+  color: var(--muted-foreground);
+  margin-right: 7px;
+  font-size: 13px;
+}
+.wp .flowOpen {
+  justify-content: center;
+  color: var(--muted-foreground);
+}
+.wp .flowRow:hover,
+.wp .flowRow:focus-within {
+  background: var(--wash);
+}
+.wp .flowTask:hover .flowName {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wp .flowMore {
+  color: var(--jade);
+  font-size: 13px;
+  padding: 8px 0;
+}
+@container (max-width: 465px) {
+  .wp .vizGraph {
+    --label: 54px;
+    --open: 34px;
+    border-top: 1px solid var(--border);
+  }
+  .wp .flowColumns {
+    display: none;
+  }
+  .wp .flowTask {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: 10px 0;
+  }
+  .wp .flowName {
+    width: 100%;
+  }
+  .wp .flowTask small:last-child::before {
+    content: "마감 ";
+  }
+  .wp .flowTask small:last-child[data-done]::before {
+    content: none;
+  }
+  .wp .flowHeader h3 {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .wp .flowHeader {
+    flex-wrap: wrap;
+  }
+}
+.wp .vizResult {
+  grid-column: 1/-1;
+  background: var(--wash);
+}
+.wp .vizResult .vizItem {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 50px minmax(0, 1fr) auto 16px;
+  gap: 8px;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.wp .vizItem b {
+  color: var(--jade);
+}
+
+@media (min-width: 1100px) {
+  .wp .vizGrid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .wp .vizArea {
+    grid-column: span 7;
+  }
+  .wp .vizPie {
+    grid-column: span 5;
+  }
+  .wp .vizGrid .vizHeat {
+    grid-column: span 5;
+  }
+  .wp .vizGrid .vizFlow {
+    grid-column: span 7;
+  }
+}
+@media (max-width: 1099px) {
+  .wp .vizGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 940px) {
+  .wp .vizGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .wp .vizPanel,
+  .wp .vizResult {
+    padding: 14px;
+  }
+  .wp .pieInner {
+    min-height: 190px;
+  }
+  .wp .vizHead {
+    gap: 6px;
+  }
+  .wp .vizHead h2 {
+    font-size: 18px;
+  }
+
+  .wp .vizItem small {
+    grid-column: 2;
+  }
+  .wp .vizItem svg {
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .wp .vizResult .vizItem {
+    grid-template-columns: 45px minmax(0, 1fr) 16px;
+  }
+  .wp .vizPeriod {
+    font-size: 13px;
+  }
+  .wp .vizPeriod button {
+    padding: 6px 3px;
+  }
+  .wp .vizFoot span {
+    gap: 4px;
+  }
+  .wp .heatCells {
+    gap: 3px;
+  }
+  .wp .heatCells button {
+    font-size: 12px;
+  }
+}
+.wp .vizPlot,
+.wp .vizAxis {
+  margin-inline: 25px 12px;
+}
+.wp .vizPlot .axisTick {
+  position: absolute;
+  right: calc(100% + 8px);
+  font-size: 12px;
+  transform: translateY(-50%);
+}
+.wp .vizAxis {
+  position: relative;
+  height: 20px;
+}
+.wp .vizAxis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.wp .plotMode {
+  display: flex;
+  margin-left: auto;
+  background: var(--muted);
+  padding: 3px;
+  border-radius: 9px;
+}
+.wp .plotMode button {
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.wp .plotMode [aria-pressed="true"] {
+  background: var(--card);
+  color: var(--jade);
+  box-shadow: 0 1px 4px #18354d21;
+}
+.dark .wp .insights {
+  --sea: #9ee4ff;
+  --bar-sky: #459ac1;
+}
+.wp .vizHeat button[data-level]:hover {
+  outline: 2px solid var(--jade);
+}
+.wp .vizHeat button[data-level="4"]:hover {
+  color: #fff;
+}
+.wp
+  .vizHeat
+  button:is([data-level="1"], [data-level="2"], [data-level="3"]):hover {
+  color: #152941;
+}
+.wp .vizHeat button[data-level="0"]:hover {
+  color: var(--foreground);
+}
+@media (max-width: 480px) {
+  .wp .plotMode button {
+    padding: 6px 8px;
+  }
+  .wp .vizAxis {
+    font-size: 12px;
+  }
+}
