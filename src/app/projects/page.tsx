@@ -19,7 +19,6 @@ import {
   Layers,
   CircleDot,
   Diamond,
-  FolderKanban,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SpriteIcon } from "@/components/icon-sprite";
@@ -42,6 +41,8 @@ import { withAncestors } from "./model";
 import { CompactSchedule } from "./compact-schedule";
 import { GithubLinks } from "./github-links";
 import "./projects.css";
+import { Insights } from "./insights-panel";
+import { palette } from "./insights";
 
 const views = ["대시보드", "칸반 보드", "WBS", "간트차트", "캘린더", "로드맵"];
 const icons = [
@@ -52,7 +53,7 @@ const icons = [
   CalendarDays,
   Map,
 ];
-const colors = ["#8794a7", "#3582d9", "#d5922b", "#16976f"];
+const colors = Object.keys(statuses).map(key => palette[key]);
 const key =
   "folio:" + (process.env.NEXT_PUBLIC_FOLIO_WORKSPACE || "projects") + ":";
 let pending: Promise<Snapshot> | undefined;
@@ -444,6 +445,7 @@ export default function Projects() {
                       </button>
                     ))}
                   </div>
+                  <Insights rows={visible} open={open} />
                   <div className="wpGrid">
                     <article>
                       <h2>
@@ -476,80 +478,26 @@ export default function Projects() {
                     </article>
                     <article>
                       <h2>
-                        <FolderKanban size={17} />
-                        업무 상태
+                        <CalendarDays size={17} />
+                        등록된 일정
                       </h2>
-                      <div className="wpRingWrap">
-                        <div
-                          className="wpRing"
-                          style={{
-                            background:
-                              "conic-gradient(" +
-                              groups
-                                .map((g, i) => {
-                                  const pct = (n: number) =>
-                                    (100 *
-                                      visible.filter(
-                                        (t) => groups.indexOf(t.status) < n,
-                                      ).length) /
-                                    Math.max(1, visible.length);
-                                  return (
-                                    (colors[i] || colors[0]) +
-                                    " " +
-                                    pct(i) +
-                                    "% " +
-                                    pct(i + 1) +
-                                    "%"
-                                  );
-                                })
-                                .join(",") +
-                              ")",
-                          }}
-                        >
-                          <b>
-                            {Math.round(
-                              (done * 100) / Math.max(1, visible.length),
-                            )}
-                            %<small>완료율</small>
-                          </b>
-                        </div>
-                        <div>
-                          {groups.map((g, i) => (
-                            <div key={g} className="wpLine">
-                              <i
-                                style={{ background: colors[i] || colors[0] }}
-                              />
-                              {statuses[g] || g}
-                              <strong className="ml-auto">
-                                {visible.filter((t) => t.status === g).length}
-                              </strong>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      {scheduled
+                        .sort((a, b) =>
+                          interval(a)[0].localeCompare(interval(b)[0]),
+                        )
+                        .map((t) => (
+                          <button
+                            key={t.id}
+                            className="wpRow"
+                            onClick={() => open(t)}
+                          >
+                            <span>{label(t)}</span>
+                            <small>{interval(t).join(" – ")}</small>
+                          </button>
+                        ))}
+                      {!scheduled.length && <p>등록된 일정이 없습니다.</p>}
                     </article>
                   </div>
-                  <article>
-                    <h2>
-                      <CalendarDays size={17} />
-                      등록된 일정
-                    </h2>
-                    {scheduled
-                      .sort((a, b) =>
-                        interval(a)[0].localeCompare(interval(b)[0]),
-                      )
-                      .map((t) => (
-                        <button
-                          key={t.id}
-                          className="wpRow"
-                          onClick={() => open(t)}
-                        >
-                          <span>{label(t)}</span>
-                          <small>{interval(t).join(" – ")}</small>
-                        </button>
-                      ))}
-                    {!scheduled.length && <p>등록된 일정이 없습니다.</p>}
-                  </article>
                 </>
               )}
               {view === 1 && (

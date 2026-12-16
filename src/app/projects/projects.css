@@ -206,34 +206,6 @@
 .wpBar div div {
   background: var(--jade);
 }
-.wpRingWrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 16px;
-  margin: 38px auto 12px;
-}
-.wpRingWrap .wpLine {
-  min-width: 110px;
-  padding: 7px 0;
-  font-size: 13px;
-}
-.wpRing,
-.wpRing b {
-  border-radius: 50%;
-  display: grid;
-  place-content: center;
-  aspect-ratio: 1;
-  text-align: center;
-}
-.wpRing {
-  width: min(46%, 165px);
-}
-.wpRing b {
-  width: min(10vw, 130px);
-  background: var(--card);
-  font-size: 26px;
-}
 .wpRow {
   width: 100%;
   border-top: 1px solid var(--border);
@@ -407,9 +379,6 @@
   .wpGrid {
     grid-template-columns: 1fr;
   }
-  .wpRing b {
-    width: 110px;
-  }
   .wpMetrics button {
     padding: 14px;
   }
@@ -471,9 +440,6 @@
   }
   .wp h1 {
     font-size: 20px;
-  }
-  .wpRing b {
-    width: 90px;
   }
   .wpPhase {
     padding-left: 12px;
@@ -711,9 +677,6 @@
     font-size: 18px;
     gap: 5px;
   }
-  .wpRingWrap {
-    margin: 18px auto 0;
-  }
 }
 @media (max-width: 560px) {
   .wpBoard {
@@ -750,12 +713,6 @@
   }
   .wpRow span:first-child {
     width: 100%;
-  }
-  .wpRingWrap .wpLine {
-    min-width: 96px;
-  }
-  .wpRing b {
-    width: 78px;
   }
   .wp form > .grid {
     grid-template-columns: minmax(0, 1fr);
@@ -809,25 +766,33 @@
 
 /* Keep user-selected palettes and high-contrast mode intact. */
 html:not(.dark, .high-contrast, .folio-custom-theme) .wp {
-  --jade: #007561;
-  --wash: #dcfaf1;
+  --jade: #075d87;
+  --wash: #d4f3ff;
   --background: #fff;
   --card: #fff;
-  --foreground: #182c30;
-  --muted: #f2f7f7;
-  --muted-foreground: #52696e;
-  --border: #dfe9e8;
+  --foreground: #16293e;
+  --muted: #f2f6fa;
+  --muted-foreground: #40576d;
+  --border: #d1dfe8;
   background: var(--background);
   color: var(--foreground);
 }
 html:not(.dark, .high-contrast, .folio-custom-theme) .wp :is(.folio-brand-mark, button.wpPrimary) {
-  background: #51e4c0;
-  color: #073c35;
+  background: #75d8fc;
+  color: #092f4a;
   box-shadow: none;
 }
 html:not(.dark, .high-contrast, .folio-custom-theme) .wp button.wpPrimary:hover {
-  background: #34d9b2;
+  background: #51c8f7;
 }
+.wp aside nav button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--jade); }
+.wp .insights small { font-size: 13px; }
+html:not(.high-contrast, .folio-custom-theme) .wp .wpMetrics button { background: color-mix(in srgb, var(--metric) 18%, var(--card)); }
+html:not(.high-contrast, .folio-custom-theme) .wp .wpMetrics button:nth-child(1) { --metric: #75d8fc; }
+html:not(.high-contrast, .folio-custom-theme) .wp .wpMetrics button:nth-child(2) { --metric: #9876db; }
+html:not(.high-contrast, .folio-custom-theme) .wp .wpMetrics button:nth-child(3) { --metric: #ffc854; }
+html:not(.high-contrast, .folio-custom-theme) .wp .wpMetrics button:nth-child(4) { --metric: #36b68b; }
+
 .wp dialog button[aria-label="닫기"] {
   min-height: 44px;
   min-width: 44px;

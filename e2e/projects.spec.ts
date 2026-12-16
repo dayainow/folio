@@ -141,7 +141,7 @@ test("기본 테마와 업무 상세 닫기", async ({ page }) => {
   await page.goto("/projects");
   await expect(page.locator("main.wp")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const add = page.getByRole("button", { name: "업무 추가", exact: true });
-  await expect(add).toHaveCSS("background-color", "rgb(81, 228, 192)");
+  await expect(add).toHaveCSS("background-color", "rgb(117, 216, 252)");
   await add.click();
   const panel = page.getByRole("dialog", { name: "업무 상세" });
   await expect(panel).toBeVisible();
@@ -155,4 +155,30 @@ test("기본 테마와 업무 상세 닫기", async ({ page }) => {
   page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
+});
+
+test("대시보드에서 기간과 계층을 바꿔도 같은 업무를 연다", async ({ page }) => {
+  await page.goto("/projects");
+  const charts = page.locator(".insights");
+  await expect(charts.locator(".vizPlot rect")).toHaveCount(21);
+  await expect(charts.locator(".heatCells button")).toHaveCount(42);
+  await charts.getByRole("button", { name: "면적", exact: true }).click();
+  await expect(charts.locator(".vizPlot rect")).toHaveCount(0);
+  await charts.getByRole("button", { name: "다음 3주" }).click();
+  await charts.locator(".vizArea").getByText("이번 주").click();
+  await charts.locator(".pieKey button").filter({ hasText: "대기" }).first().click();
+  await expect(charts.locator(".vizResult")).toBeVisible();
+  const key = charts.locator(".vizFlow select");
+  const original = await key.inputValue();
+  await charts.locator(".vizStage:not(.mainStage) .flowTask").first().click();
+  await expect(key).not.toHaveValue(original);
+  await charts.getByRole("button", { name: "이전 기준 업무" }).click();
+  await expect(key).toHaveValue(original);
+  await charts.locator(".mainStage .flowTask").click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    expect(await charts.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
 });
