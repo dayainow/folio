@@ -4,13 +4,20 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   __resetMigrationStateForTests,
+  exportDatasetJson,
   getCurrentSchemaVersion,
+  loadDataset,
+  parseDatasetJson,
+  rollbackToSnapshot,
+  saveSnapshot,
   mergeDatasets,
   persistDataset,
   runMigrationsTo,
   validateDataset,
   type FolioDataset,
 } from '@/lib/data-migration'
+import { resolveBackupConflict } from '@/lib/cloud-backup'
+import { encodeBackup, decodeBackup } from '@/app/projects/project-backup'
 import { LATEST_SCHEMA_VERSION } from '@/migrations'
 
 function sample(version = 0): FolioDataset {
@@ -55,6 +62,37 @@ describe('data-migration', () => {
     localStorage.clear()
     __resetMigrationStateForTests()
     persistDataset(sample(0))
+  })
+
+  it('keeps current and untagged legacy dataset backups readable and separate from project files', async () => {
+    const data = sample()
+    const text = await exportDatasetJson(data).text()
+    expect(parseDatasetJson(text)).toEqual(data)
+    expect(parseDatasetJson(JSON.stringify(data))).toEqual(data)
+    expect(parseDatasetJson('{"docs":[]}').projects).toEqual([])
+    expect(() => decodeBackup(text)).toThrow('dataset')
+  })
+
+  it('never overwrites a dataset with a project file or an unrelated JSON object', async () => {
+    const original = loadDataset()
+    const project = encodeBackup({ name: 'Pilot', tasks: [], baseline: null })
+    for (const text of [project, '{}', '{"format":"other","tasks":[]}', '{"docs":{}}', 'null']) {
+      expect(() => parseDatasetJson(text)).toThrow()
+      const result = await resolveBackupConflict(text, 'overwrite')
+      expect(result.ok).toBe(false)
+      expect(loadDataset()).toEqual(original)
+    }
+  })
+
+  it('leaves project keys intact during a full dataset rollback', async () => {
+    const key = 'folio:projects:projects'
+    const projects = JSON.stringify([{ id: 9, name: 'Plan', drafts: {} }])
+    localStorage.setItem(key, projects)
+    saveSnapshot(sample())
+    persistDataset({ ...sample(), docs: [] })
+    expect((await rollbackToSnapshot()).ok).toBe(true)
+    expect(loadDataset().docs).toEqual(sample().docs)
+    expect(localStorage.getItem(key)).toBe(projects)
   })
 
   it('validates dataset counts and checksum', () => {

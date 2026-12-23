@@ -1,25 +1,27 @@
+import { useProjectLanguage } from "./project-language";
 import { useState } from "react";
 type Item = { path: string; ref: string; title: string; state: string };
 const repo = process.env.NEXT_PUBLIC_FOLIO_REPO;
 export function GithubLinks({ storageKey }: { storageKey: string }) {
+  const { tr } = useProjectLanguage();
   const key = storageKey + ":github:" + repo;
   const [links, setLinks] = useState<Item[]>(() =>
-    JSON.parse(localStorage.getItem(key) || "[]"),
+    repo ? JSON.parse(localStorage.getItem(key) || "[]") : [],
   );
   const [items, setItems] = useState<Item[]>([]);
   const [lookup, setLookup] = useState("");
   const [message, setMessage] = useState("");
   if (!repo) return null;
   async function load() {
-    setMessage("가져오는 중…");
+    setMessage(tr("가져오는 중…"));
     try {
       const res = await fetch("/api/projects/github");
       if (!res.ok) throw Error();
       const rows: Item[] = await res.json();
       setItems(rows);
-      setMessage(rows.length ? "" : "표시할 항목이 없습니다.");
+      setMessage(rows.length ? "" : tr("표시할 항목이 없습니다."));
     } catch {
-      setMessage("GitHub 조회 실패. 잠시 후 다시 시도하세요.");
+      setMessage(tr("GitHub 조회 실패. 잠시 후 다시 시도하세요."));
     }
   }
   function change(next: Item[]) {
@@ -40,7 +42,7 @@ export function GithubLinks({ storageKey }: { storageKey: string }) {
           GitHub · {repo} ↗
         </a>
         <button type="button" onClick={load}>
-          목록 조회
+          {tr("목록 조회")}
         </button>
       </div>
       {links.map((l) => (
@@ -56,18 +58,18 @@ export function GithubLinks({ storageKey }: { storageKey: string }) {
             type="button"
             onClick={() => change(links.filter((a) => a.path !== l.path))}
           >
-            해제
+            {tr("해제")}
           </button>
         </div>
       ))}
-      <small>연결은 이 브라우저에 즉시 저장됩니다.</small>
+      <small>{tr("연결은 이 브라우저에 즉시 저장됩니다.")}</small>
       {message && <p role="status">{message}</p>}
       {!!items.length && (
         <>
           <input
             className="w-full"
-            aria-label="GitHub 검색"
-            placeholder="이슈 · PR · 커밋 검색"
+            aria-label={tr("GitHub 검색")}
+            placeholder={tr("이슈 · PR · 커밋 검색")}
             value={lookup}
             onChange={(e) => setLookup(e.target.value)}
           />
@@ -82,10 +84,10 @@ export function GithubLinks({ storageKey }: { storageKey: string }) {
                 <span>
                   {item.ref} · {item.title}
                 </span>
-                <small>연결</small>
+                <small>{tr("연결")}</small>
               </button>
             ))}
-            {!results.length && <p>검색 결과가 없습니다.</p>}
+            {!results.length && <p>{tr("검색 결과가 없습니다.")}</p>}
           </div>
         </>
       )}

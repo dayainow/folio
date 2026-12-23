@@ -662,6 +662,17 @@ export function parseDatasetJson(text: string): FolioDataset {
   const parsed = JSON.parse(text) as Partial<FolioDataset> & {
     format?: string
   }
+  // Project files belong to /projects. An empty dataset here can erase data
+  // when the caller selected the overwrite strategy. Keep untagged legacy dumps.
+  if (parsed?.format === 'folio-project') {
+    throw new Error('프로젝트 백업은 /projects의 백업 및 복원에서 여세요. Open this file in Projects → Backup and restore.')
+  }
+  if (!parsed || (parsed.format !== undefined && parsed.format !== 'folio-dataset') ||
+      !['journals', 'docs', 'tasks', 'projects'].some(key => Object.hasOwn(parsed, key)) ||
+      (parsed.journals !== undefined && (!parsed.journals || typeof parsed.journals !== 'object' || Array.isArray(parsed.journals))) ||
+      [parsed.docs, parsed.tasks, parsed.projects].some(value => value !== undefined && !Array.isArray(value))) {
+    throw new Error('올바른 Folio 데이터 백업을 선택하세요. Select a Folio dataset backup.')
+  }
   return {
     schemaVersion: Number(parsed.schemaVersion) || 0,
     journals: (parsed.journals as Record<string, JournalEntry>) ?? {},

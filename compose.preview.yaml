@@ -1,0 +1,24 @@
+services:
+  preview:
+    image: python:3.12-alpine
+    ports:
+      - "127.0.0.1:${FOLIO_PREVIEW_PORT:-3458}:8080"
+    volumes:
+      - ./demo/Folio.zip:/preview.zip:ro
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - python
+      - -B
+      - -c
+      - |
+        import http.server, os, pathlib, zipfile
+        os.chdir("/tmp")
+        with zipfile.ZipFile("/preview.zip") as archive:
+            pathlib.Path("index.html").write_bytes(archive.read("Folio.html"))
+        http.server.ThreadingHTTPServer(("0.0.0.0", 8080), http.server.SimpleHTTPRequestHandler).serve_forever()

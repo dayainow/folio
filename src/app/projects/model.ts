@@ -1,7 +1,23 @@
+export type Decision = {
+  at: string; note: string;
+  before: { start: string; end: string };
+  after: { start: string; end: string };
+};
 export type Task = {
+  actual?: {
+    started?: string;
+    finished?: string;
+    by?: string;
+    reopened?: { finished: string; by: string; at: string }[];
+    previous?: { status: string; progress: number };
+  };
+  outcome?: string;
+  decisions?: Decision[];
   id: number;
   title: string;
   parent: number | null;
+  // Explicit task order within this project. Older drafts have no links.
+  predecessorIds?: number[];
   kind: string;
   description: string;
   owner: string;
@@ -33,21 +49,33 @@ export const kinds: Record<string, string> = {
   Task: "업무",
   Milestone: "마일스톤",
 };
+export function childIndex(rows: Task[]) {
+  const children = new Map<number, Task[]>();
+  for (const row of rows) {
+    if (row.parent === null) continue;
+    const siblings = children.get(row.parent);
+    if (siblings) siblings.push(row);
+    else children.set(row.parent, [row]);
+  }
+  return children;
+}
+
 export function tree(rows: Task[], collapsed: number[] = []) {
   const ids = new Set(rows.map((r) => r.id));
+  const children = childIndex(rows);
+  const hidden = new Set(collapsed);
   const result: { task: Task; depth: number; expandable: boolean }[] = [];
   function visit(task: Task, depth: number) {
-    const children = rows.filter((r) => r.parent === task.id);
-    result.push({ task, depth, expandable: !!children.length });
-    if (!collapsed.includes(task.id))
-      children.forEach((c) => visit(c, depth + 1));
+    const branch = children.get(task.id);
+    result.push({ task, depth, expandable: !!branch });
+    if (!hidden.has(task.id)) branch?.forEach((child) => visit(child, depth + 1));
   }
-  rows
-    .filter((r) => !r.parent || !ids.has(r.parent))
-    .forEach((r) => visit(r, 0));
+  for (const row of rows) {
+    if (row.parent === null || !ids.has(row.parent)) visit(row, 0);
+  }
   return result;
 }
-export function interval(t: Task) {
+export function interval(t: Pick<Task, "start" | "end">) {
   return [t.start || t.end, t.end || t.start];
 }
 export function iso(date: Date) {
@@ -98,10 +126,10 @@ export function wbsNumbers(tasks: Task[]) {
   return numbers;
 }
 
-export function scheduleText(t: Task) {
-  if (!t.start && !t.end) return "일정 미정";
+export function scheduleText(t: Pick<Task, "start" | "end"> & { kind?: string }, en = false) {
+  if (!t.start && !t.end) return en ? "Unscheduled" : "일정 미정";
   if (t.start === t.end || t.kind === "Milestone") return t.end || t.start;
-  if (!t.start) return "종료 " + t.end;
-  if (!t.end) return "시작 " + t.start;
+  if (!t.start) return (en ? "Ends " : "종료 ") + t.end;
+  if (!t.end) return (en ? "Starts " : "시작 ") + t.start;
   return t.start + " ~ " + t.end;
 }
