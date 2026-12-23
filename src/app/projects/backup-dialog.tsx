@@ -22,7 +22,7 @@ export function BackupButton(props: Props) {
   const title = en ? "Backup and restore" : "백업 및 복원";
   return (
     <>
-      <button ref={trigger} type="button" className="wpBackup" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button ref={trigger} type="button" className="wpBackup" title={title} aria-label={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Archive size={16} aria-hidden />{title}
       </button>
       {open && <BackupDialog {...props} title={title} close={() => {

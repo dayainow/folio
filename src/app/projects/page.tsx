@@ -1237,20 +1237,25 @@ export default function Projects() {
                               ) : (
                                 <span className="w-4 shrink-0" />
                               )}
-                              <button data-task-origin={t.id} id={"wp-task-" + t.id} onClick={() => open(t)}
+                              <button data-task-origin={t.id} id={"wp-task-" + t.id}
+                                aria-labelledby={"wp-title-" + t.id} aria-describedby={"wp-flags-" + t.id} onClick={() => open(t)}
                                 aria-keyshortcuts="ArrowUp ArrowDown Home End"
                                 onKeyDown={e => navigateRow(e, wbsPage.start + offset)}>
-                                <small className="wpNumber">{wbs.get(t.id)}</small>{" "}
-                                {!matches.has(t) && tr("상위 ·") + " "}
-                                {label(t)}
-                                {peer(t.id) && <small className="wpPredecessors">{tr("동료 변경")} · {peer(t.id)}</small>}
-                                {late.has(t.id) && <small className="wpPredecessors">{tr("기한 초과")} · {late.get(t.id)}{en ? "d" : "일"}</small>}
-                                {waiting.has(t.id) && <small className="wpPredecessors">{tr("선행 대기")} · {waiting.get(t.id)?.map(id => wbs.get(id)).join(", ")}</small>}
-                                {!!t.predecessorIds?.length && (
-                                  <small className="wpPredecessors">
-                                    {tr("선행 업무")} · {t.predecessorIds.map((id) => wbs.get(id) ?? tr("업무 없음")).join(", ")}
-                                  </small>
-                                )}
+                                <span id={"wp-title-" + t.id}>
+                                  <small className="wpNumber">{wbs.get(t.id)}</small>{" "}
+                                  {!matches.has(t) && tr("상위 ·") + " "}
+                                  {label(t)}
+                                  {!!t.predecessorIds?.length && (
+                                    <small className="wpPredecessors">
+                                      {tr("선행 업무")} · {t.predecessorIds.map((id) => wbs.get(id) ?? tr("업무 없음")).join(", ")}
+                                    </small>
+                                  )}
+                                </span>
+                                <span id={"wp-flags-" + t.id}>
+                                  {peer(t.id) && <small className="wpPredecessors">{tr("동료 변경")} · {peer(t.id)}</small>}
+                                  {late.has(t.id) && <small className="wpPredecessors">{tr("기한 초과")} · {late.get(t.id)}{en ? "d" : "일"}</small>}
+                                  {waiting.has(t.id) && <small className="wpPredecessors">{tr("선행 대기")} · {waiting.get(t.id)?.map(id => wbs.get(id)).join(", ")}</small>}
+                                </span>
                               </button>
                             </div>
                           </div>

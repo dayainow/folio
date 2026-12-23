@@ -85,7 +85,7 @@ export function TeamDialog({ current, base, accept }: Props) {
     } finally { setBusy(false); }
   }
   return <>
-    <button type="button" className="wpBackup" aria-haspopup="dialog" onClick={() => panel.current?.showModal()}>
+    <button type="button" className="wpBackup" title={title} aria-label={title} aria-haspopup="dialog" onClick={() => panel.current?.showModal()}>
       <Users size={16} />{title}
     </button>
     <dialog ref={panel} className="taskImport backupDialog teamDialog" aria-label={title}

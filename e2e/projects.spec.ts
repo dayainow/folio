@@ -246,7 +246,7 @@ test("CSV 오류 확인, 수동 열 연결, 계층 추가와 일괄 취소",asyn
   await expect(page.locator(".piePlot strong")).toHaveText("10");
   await page.locator(".wpToolsToggle").click();
   await page.locator(".wpImportButton").click();
-  const panel=page.locator(".taskImport");
+  const panel=page.locator(".taskImport[open]");
   const file=(text:string)=>panel.locator("input").setInputFiles({name:"tasks.csv",mimeType:"text/csv",buffer:Buffer.from(text)});
   await file("번호,상위 번호,업무명\n1,2,누락된 상위");
   await expect(panel.getByRole("alert")).toContainText("2행");
@@ -694,7 +694,7 @@ test("결정 이력은 저장 후 검색하고 간트에서 다시 열며 백업
   await page.locator("aside nav").getByText("간트차트").click();
   await log.locator("summary").click();
   await expect(log).toContainText("검수일 합의");
-  await page.locator(".wpBackup").click();
+  await page.getByRole("button", { name: /백업 및 복원|Backup and restore/ }).click();
   const save = page.waitForEvent("download");
   await page.getByRole("button", { name: "JSON 백업 다운로드" }).click();
   const buffer = await readFile(await (await save).path());

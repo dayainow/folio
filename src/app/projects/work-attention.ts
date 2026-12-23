@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Task } from "./model";
 import type { TeamView } from "./team-history";
 import { dateOffset } from "./schedule-baseline";
@@ -18,42 +18,51 @@ export function risks(rows: Task[], today: string) {
 }
 
 type Seen = Record<string, number>;
-function loadSeen(key: string): Seen | undefined {
+const temporary = new Map<string, string>();
+const eventName = "folio:seen";
+function snapshot(key: string) {
+  if (!key) return null;
+  try { return temporary.get(key) ?? localStorage.getItem(key); }
+  catch { return temporary.get(key) ?? null; }
+}
+function parse(raw: string | null): Seen | undefined {
   try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (parsed && Number.isSafeInteger(parsed.start)) return parsed;
-  } catch { /* A blocked store still allows this tab to work. */ }
+    const value = raw && JSON.parse(raw);
+    if (value && Number.isSafeInteger(value.start)) return value;
+  } catch { /* Reset only invalid read markers. */ }
+}
+function subscribe(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  window.addEventListener(eventName, refresh);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    window.removeEventListener(eventName, refresh);
+  };
 }
 
 export function usePeerChanges(prefix: string, team?: TeamView, ids?: Record<number, number>, opened?: number) {
   const key = team ? prefix + "seen:" + JSON.stringify([team.stream, team.member]) : "";
-  const [state, setState] = useState<{ key: string; seen: Seen }>();
+  const raw = useSyncExternalStore(subscribe, () => snapshot(key), () => null);
   const version = team?.version;
   const shared = opened === undefined ? undefined : ids?.[opened] ?? opened;
   useEffect(() => {
     if (!key || !version) return;
-    function refresh() {
-      const seen = loadSeen(key);
-      if (seen) setState({ key, seen });
-    }
-    const seen = loadSeen(key) ?? { start: version };
-    try { localStorage.setItem(key, JSON.stringify(seen)); } catch { /* tab only */ }
-    setState({ key, seen });
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, [key, version]);
-  useEffect(() => {
-    if (!version || shared === undefined || state?.key !== key ||
-        (state.seen[shared] ?? state.seen.start) >= version) return;
-    const seen = { ...state.seen, ...loadSeen(key) };
-    seen[shared] = Math.max(seen[shared] ?? seen.start, version);
-    try { localStorage.setItem(key, JSON.stringify(seen)); } catch { /* tab only */ }
-    setState({ key, seen });
-  }, [key, shared, version, state]);
+    const current = parse(snapshot(key));
+    if (current && (shared === undefined || (current[shared] ?? current.start) >= version)) return;
+    const next: Seen = current ?? { start: version };
+    if (shared !== undefined) next[shared] = version;
+    const encoded = JSON.stringify(next);
+    try {
+      localStorage.setItem(key, encoded);
+      temporary.delete(key);
+    } catch { temporary.set(key, encoded); }
+    window.dispatchEvent(new Event(eventName));
+  }, [key, shared, version]);
+  const seen = parse(raw);
   return (id: number) => {
-    if (!team || state?.key !== key) return;
+    if (!team || !seen) return;
     const task = ids?.[id] ?? id;
     const stamp = team.updates?.[task];
-    if (stamp && stamp.version > (state.seen[task] ?? state.seen.start)) return stamp.author;
+    if (stamp && stamp.version > (seen[task] ?? seen.start)) return stamp.author;
   };
 }

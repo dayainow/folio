@@ -13,7 +13,7 @@ export async function checkLargeProject(page: Page) {
   }));
   const buffer = Buffer.from(encodeBackup({ name: "MobileQA".repeat(7), tasks, baseline: null }));
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.locator(".wpBackup").click();
+  await page.getByRole("button", { name: /백업 및 복원|Backup and restore/ }).click();
   await page.locator(".backupDialog input[type=file]").setInputFiles({
     name: "example-".repeat(12) + "1000.json", mimeType: "application/json", buffer,
   });
@@ -24,8 +24,8 @@ export async function checkLargeProject(page: Page) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   };
   await expect(page.locator(".wpRestorePreview")).toContainText("1000");
-  await fits(".backupDialog");
-  await page.locator(".backupDialog footer .wpPrimary").click();
+  await fits(".backupDialog[open]");
+  await page.locator(".backupDialog[open] footer .wpPrimary").click();
   const nav = page.locator("aside nav button");
   for (const [width, height] of [[320, 568], [390, 844]]) {
     await page.setViewportSize({ width, height });
