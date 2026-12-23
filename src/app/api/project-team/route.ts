@@ -1,3 +1,4 @@
+import { nextActivity } from "../../projects/team-history";
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
@@ -63,8 +64,12 @@ async function handle(request: Request) {
     chunks.push(value);
   }
   const backup = Buffer.concat(chunks).toString("utf8");
-  try { decodeBackup(backup); } catch { return reply(422); }
-  const next = { id: randomUUID(), version: version + 1, author, note, at: new Date().toISOString(), backup };
+  let project;
+  try { project = decodeBackup(backup).project; } catch { return reply(422); }
+  const id = randomUUID();
+  const activity = nextActivity(latest?.activity, latest?.id ?? id,
+    latest ? decodeBackup(latest.backup).project.tasks : [], project.tasks, { author, version: version + 1 });
+  const next = { id, activity, version: version + 1, author, note, at: new Date().toISOString(), backup };
   const temp = join(dir, next.id + ".tmp");
   // Publish a complete revision exactly once, including across server workers.
   try {

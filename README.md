@@ -16,6 +16,12 @@ Seven views share one project. Try the ten-task sample in English or Korean, the
 
 ![Folio dashboard with daily workload, status breakdown, deadline heatmap and task hierarchy](screenshots/projects-dashboard-en.png)
 
+## Check delays and team changes
+
+In WBS, **Overdue** shows unfinished tasks past their end date in your local calendar. **Waiting on predecessors** lists unfinished tasks with open dependencies. The row shows which WBS numbers are still open. Both filters work offline.
+
+With [team sharing](docs/team-sharing.md), open the latest version as a copy. **Team updates** shows tasks published by others since you last opened each task in this browser. The first copy sets the starting point. Opening a task marks it as seen. The name is the publisher of the shared version.
+
 ## Keep working after you close the demo
 
 1. Choose **Backup and restore → Download JSON backup** before reloading. One file holds the current project, including hidden tasks, descriptions, assignees, hierarchy, predecessors and the schedule baseline. The file is unencrypted. Store it privately.

@@ -497,6 +497,10 @@ test.describe("모바일 인수인계", () => {
     });
     await page.getByRole("button", { name: "2건 가져오기" }).tap();
     const table = page.locator(".wpTable");
+    await page.locator(".wpWbsTools").getByText("선행 대기 · 1").tap();
+    await expect(table).toContainText("후속 시험");
+    await expect(table).not.toContainText("설계 검토");
+    await page.locator(".wpWbsTools").getByText(/^전체 ·/).tap();
     await table.getByRole("button", { name: /설계 검토/ }).tap();
     await page.getByLabel("종료일", { exact: true }).fill("2026-12-22");
     await page.getByRole("button", { name: "변경사항 저장", exact: true }).tap();

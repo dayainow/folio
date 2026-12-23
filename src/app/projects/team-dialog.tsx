@@ -4,13 +4,13 @@ import { csrfFetch } from "@/lib/csrf";
 import { decodeBackup, encodeBackup, type ProjectCopy } from "./project-backup";
 import { useProjectLanguage } from "./project-language";
 
-import type { Revision } from "./team-history";
+import { teamView, type TeamView, type Revision } from "./team-history";
 import { RevisionPanel, historyData } from "./revision-panel";
 type Team = { author: string; latest: Revision | null };
 type Props = {
   current: ProjectCopy | null;
   base?: string;
-  accept: (copy: ProjectCopy, id: string, published: boolean) => boolean;
+  accept: (copy: ProjectCopy, id: string, published: boolean, view?: TeamView) => boolean;
 };
 
 export function TeamDialog({ current, base, accept }: Props) {
@@ -27,8 +27,8 @@ export function TeamDialog({ current, base, accept }: Props) {
   const latest = team?.latest;
   const linked = !!latest && base === latest.id;
   const [remote, setRemote] = useState<ProjectCopy>();
-  function apply(copy: ProjectCopy, id: string, published: boolean) {
-    if (accept(copy, id, published)) {
+  function apply(copy: ProjectCopy, id: string, published: boolean, source: Team) {
+    if (accept(copy, id, published, source.latest && teamView(source.latest, source.author) || undefined)) {
       if (!published) panel.current?.close();
       else setMessage(t("팀에 공유했습니다.", "Published to the team."));
     } else {
@@ -77,7 +77,7 @@ export function TeamDialog({ current, base, accept }: Props) {
       const copy = data.latest ? decodeBackup(data.latest.backup).project : undefined;
       setTeam(data);
       setRemote(copy);
-      if (publish && !conflict && copy && data.latest) { setNote(""); apply(copy, data.latest.id, true); }
+      if (publish && !conflict && copy && data.latest) { setNote(""); apply(copy, data.latest.id, true, data); }
     } catch {
       setTeam(undefined);
       setMessage(t("연결 또는 데이터 확인에 실패했습니다. 최신본을 다시 확인하세요.",
@@ -131,7 +131,7 @@ export function TeamDialog({ current, base, accept }: Props) {
           </label>}
           <footer>
             {latest && remote && !linked && <button type="button" className="wpPrimary" disabled={busy}
-              onClick={() => apply(remote, latest.id, false)}>{t("최신본을 사본으로 열기", "Open latest as a copy")}</button>}
+              onClick={() => apply(remote, latest.id, false, team)}>{t("최신본을 사본으로 열기", "Open latest as a copy")}</button>}
             {!history && (linked || (!latest && !base)) && <button type="button" className="wpPrimary" disabled={busy || !current}
               onClick={() => void connect(true)}>{t("전체 업무 공유", "Publish all tasks")}</button>}
             {!latest && base && <small>{t("연결된 팀 버전을 찾을 수 없습니다.", "Linked team version unavailable.")}</small>}

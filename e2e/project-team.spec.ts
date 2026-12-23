@@ -43,10 +43,14 @@ test("두 팀원이 같은 업무를 편집해도 먼저 공유한 버전과 내
     expect(await b.locator(".teamDialog").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await button(b, "최신본을 사본으로 열기").click();
     await expect(b.locator(".wpTable")).toContainText("소라의 변경");
+    await button(b, "동료 변경 · 1").click();
+    await expect(b.locator(".wpTable")).toContainText("동료 변경 · Sora");
     await b.locator(".wpWbsTitle button[id]").first().click();
+    await expect(button(b, "동료 변경 · 0")).toBeAttached();
     await b.getByLabel("변경 사유·결정 사항 (선택)").fill("검수일 합의");
     await button(b, "+1일").click();
     await b.locator(".wpSaveTask").click();
+    await button(b, "전체 · 10").click();
     await connect(b, keys.Jun);
     await b.getByLabel("공유 메모 (선택)").fill("검수 일정 반영");
     await button(b, "전체 업무 공유").click();
@@ -74,6 +78,7 @@ test("두 팀원이 같은 업무를 편집해도 먼저 공유한 버전과 내
     await a.keyboard.press("Escape");
     await connect(a, keys.Sora);
     await button(a, "최신본을 사본으로 열기").click();
+    await expect(a.locator(".wpTable")).toContainText("동료 변경 · Jun");
     await expect(button(a, "2.2 완료 취소")).toBeVisible();
     await expect(a.locator(".wpRollup")).toContainText("완료 3 / 7");
     await expect(a.locator(".wpTable > div").filter({hasText:"제품 개발"}).locator(".wpPercent")).toHaveText("82%");

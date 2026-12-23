@@ -3,7 +3,7 @@ import { record, validBaseline, validHierarchy, validId, validTask } from "./pro
 import type { Drafts, Snapshot, Task } from "./model";
 import type { Baseline } from "./schedule-baseline";
 
-export type LocalProject = { teamBase?: string; teamIds?: Record<number, number>; id: number; name: string; drafts: Drafts; baseline?: Baseline | null };
+export type LocalProject = { teamView?: import("./team-history").TeamView; teamBase?: string; teamIds?: Record<number, number>; id: number; name: string; drafts: Drafts; baseline?: Baseline | null };
 export type Workspace = {
   drafts: Drafts;
   baseline?: Baseline | null;

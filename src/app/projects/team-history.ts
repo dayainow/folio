@@ -19,7 +19,7 @@ export function sharedCopy(copy: ProjectCopy, ids?: Record<number, number>): Pro
 }
 
 export type Revision = {
-  id: string; version: number; author: string; at: string; backup: string; note?: string;
+  activity?: Activity; id: string; version: number; author: string; at: string; backup: string; note?: string;
 };
 
 function snapshot(tasks: Task[]) {
@@ -48,4 +48,31 @@ export function revisionChanges(before: Task[], after: Task[]) {
   }
   for (const task of before) if (!right.rows.has(task.id)) changed.push({ before: task });
   return { changed, beforeEnd: left.end, afterEnd: right.end };
+}
+
+// Two distinct publishers suffice to find the most recent one other than me.
+type Stamp = { author: string; version: number };
+export type Activity = { stream: string; changes: Record<number, Stamp[]> };
+export type TeamView = { stream: string; member: string; version: number; updates: Record<number, Stamp> };
+
+export function nextActivity(previous: Activity | undefined, stream: string, before: Task[], after: Task[], stamp: Stamp): Activity {
+  const changes = { ...previous?.changes };
+  for (const {before: old, after: task} of revisionChanges(before, after).changed) {
+    if (!task && old) delete changes[old.id];
+    if (task) {
+      const other = changes[task.id]?.find(entry => entry.author !== stamp.author);
+      changes[task.id] = other ? [stamp, other] : [stamp];
+    }
+  }
+  return { stream: previous?.stream ?? stream, changes };
+}
+
+export function teamView(revision: Revision, member: string): TeamView | undefined {
+  if (!revision.activity) return;
+  const updates: TeamView["updates"] = {};
+  for (const [id, entries] of Object.entries(revision.activity.changes)) {
+    const other = entries.find(entry => entry.author !== member);
+    if (other) updates[Number(id)] = other;
+  }
+  return { stream: revision.activity.stream, member, version: revision.version, updates };
 }

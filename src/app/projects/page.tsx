@@ -60,6 +60,7 @@ import { GithubLinks } from "./github-links";
 import "./projects.css";
 import { Insights } from "./insights-panel";
 import { WeeklyPanel } from "./weekly-panel";
+import { risks, usePeerChanges } from "./work-attention";
 import { sharedCopy } from "./team-history";
 import { DecisionLog } from "./decision-log";
 import { TeamDialog } from "./team-dialog";
@@ -500,7 +501,16 @@ export default function Projects() {
   const comparison = baseline && (view === 2 || view === 3) && (project || data.at)
     ? { baseline, result: compareBaseline(baseline, storedRows) } : undefined;
   const changedDates = comparison ? visible.filter(t => comparison.result.changed.has(t.id)) : [];
-  const wbsRows = focus === "미배정" ? unassigned :
+  const todayKey = iso(new Date());
+  const { late, waiting } = risks(storedRows, todayKey);
+  const peer = usePeerChanges(key, project?.teamView, project?.teamIds, edit?.id);
+  const attention = {
+    "기한 초과": visible.filter(t => late.has(t.id)),
+    "선행 대기": visible.filter(t => waiting.has(t.id)),
+    "동료 변경": visible.filter(t => peer(t.id)),
+  };
+  const wbsRows = Object.hasOwn(attention, focus) ? attention[focus as keyof typeof attention] :
+    focus === "미배정" ? unassigned :
     focus === "일정 변경" && comparison ? changedDates :
     focus === "일정 미정" ? unscheduled : visible;
   const exportRows = workload ? workload.results.map(displayTask) : view === 2 ? wbsRows : visible;
@@ -533,7 +543,7 @@ export default function Projects() {
     const saved = commitEdit(withDrafts(workspace, next), { bulkCount: changes.length });
     requestAnimationFrame(() => (saved ? undoButton : saveAlert).current?.focus());
   }
-  const todayKey = iso(new Date());
+
   const done = visible.filter((t) => t.status === "Done").length;
   const review = visible.filter((t) => t.status === "Review");
   const days = monthDays(month);
@@ -803,11 +813,11 @@ export default function Projects() {
               current={incomplete || damagedBaseline || workspace.damagedProjects ? null :
                 sharedCopy({ name: project?.name ?? sourceName, tasks: storedRows, baseline: baseline ?? null }, project?.teamIds)}
               base={project?.teamBase}
-              accept={(copy, id, published) => {
+              accept={(copy, id, published, teamView) => {
                 const next = published && project ? workspace :
                   addProject(workspace, projectName(copy.name, names), copy.tasks, copy.baseline, id);
                 const linked = { ...next, projects: next.projects.map(item =>
-                  item.id === next.activeId ? { ...item, teamBase: id } : item) };
+                  item.id === next.activeId ? { ...item, teamBase: id, teamView } : item) };
                 if (!persist(linked)) return false;
                 // A local undo cannot roll back a published server revision.
                 setPast([]);
@@ -1142,6 +1152,9 @@ export default function Projects() {
                       전체: visible.length,
                       "일정 미정": unscheduled.length,
                       미배정: unassigned.length,
+                      "기한 초과": attention["기한 초과"].length,
+                      "선행 대기": attention["선행 대기"].length,
+                      ...(project?.teamView && { "동료 변경": attention["동료 변경"].length }),
                       ...(comparison && { "일정 변경": changedDates.length }),
                     }).map(([name, count]) => (
                       <button key={name} aria-pressed={focus === name}
@@ -1154,6 +1167,9 @@ export default function Projects() {
                     </button>
                     <button onClick={() => fold([])}>{tr("모두 펼치기")}</button>
                   </div>
+                  {focus === "동료 변경" && <p className="wpPredecessors">{en
+                    ? "Changes published by teammates since you last opened each task in this browser. Open a task to mark it as seen."
+                    : "이 브라우저에서 업무를 마지막으로 연 뒤 동료가 공유한 변경입니다. 업무를 열면 확인 표시가 사라집니다."}</p>}
                   <details className="wpKeyHelp">
                     <summary>{en ? "WBS keyboard shortcuts" : "WBS 키보드 단축키"}</summary>
                     <p>{en
@@ -1227,6 +1243,9 @@ export default function Projects() {
                                 <small className="wpNumber">{wbs.get(t.id)}</small>{" "}
                                 {!matches.has(t) && tr("상위 ·") + " "}
                                 {label(t)}
+                                {peer(t.id) && <small className="wpPredecessors">{tr("동료 변경")} · {peer(t.id)}</small>}
+                                {late.has(t.id) && <small className="wpPredecessors">{tr("기한 초과")} · {late.get(t.id)}{en ? "d" : "일"}</small>}
+                                {waiting.has(t.id) && <small className="wpPredecessors">{tr("선행 대기")} · {waiting.get(t.id)?.map(id => wbs.get(id)).join(", ")}</small>}
                                 {!!t.predecessorIds?.length && (
                                   <small className="wpPredecessors">
                                     {tr("선행 업무")} · {t.predecessorIds.map((id) => wbs.get(id) ?? tr("업무 없음")).join(", ")}
