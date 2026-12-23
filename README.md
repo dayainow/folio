@@ -1,92 +1,141 @@
-<h1 align="center">Folio</h1>
+# Folio
 
-<p align="center">
-  <strong>업무는 한 번만 입력하고, 여섯 가지 보기로 관리하세요.</strong><br>
-  WBS에서 잡은 일정은 간트차트에, 칸반에서 바꾼 상태는 대시보드에 바로 반영됩니다.
-</p>
+**Plan a launch in WBS. Move a deadline in Gantt. See who has too much on their plate.**
 
-<p align="center">
-  <a href="https://github.com/dayainow/folio/raw/30e1ff193dfc4d43bed6308770e13f1f177b0de4/demo/Folio.zip"><strong>설치 없이 체험하기 ↓</strong></a>
-  &nbsp; · &nbsp; <a href="#빠른-시작">내 PC에서 계속 쓰기</a>
-  &nbsp; · &nbsp; <a href="#출시-전-점검">예시 따라 하기</a>
-  &nbsp; · &nbsp; <a href="README.en.md">English</a>
-</p>
+Seven views share one project. Try the ten-task sample in English or Korean, then bring your own spreadsheet.
 
-<p align="center">ZIP을 풀고 <code>Folio.html</code>을 열어보세요. 계정도 서버도 필요 없습니다.<br>
-제품 출시 업무 10건이 들어 있습니다. 체험판은 새로고침하면 초기화됩니다.</p>
+[**Download Folio.zip**](demo/Folio.zip?raw=true) · [Install locally](#run-the-full-app) · [한국어](README.ko.md)
 
-![Folio 대시보드. 출시 업무 10건 중 검토 대기 1건, 일정 미정 1건, 완료 3건과 일별 일정, 마감 히트맵, 업무 계층이 보입니다.](screenshots/projects-dashboard.png)
+| Start here | What you need | Where edits go |
+| --- | --- | --- |
+| [Offline preview](demo/Folio.zip?raw=true) | Unzip and open **Folio.html** in a desktop browser | Temporary. Download a JSON backup before reloading. |
+| [Full app](#run-the-full-app) | Node.js 22 and npm | This browser, across restarts. |
+| [Team sharing](docs/team-sharing.md#local-two-browser-trial) | A configured server and individual keys | Publish a version when the team is ready. |
 
-**이번 주에 마감이 몰린 날은 언제일까요?** 히트맵에서 날짜를 누르면 그날 마감하는 업무가 열립니다. 검토를 기다리는 일이 궁금하면 도넛 차트에서 **검토**를 선택하세요. 목록에서 바로 업무를 열어 일정과 진행률을 바꿀 수 있습니다.
+**First task** · On the dashboard, select **Find unscheduled tasks in WBS**. Open **#7 Check keyboard navigation**, set the dates to the 17th–19th of this month, and save. Choose **See the new dates in Gantt** to spot the overlap. On phones, swipe the view bar and open **Filters & tools** for import, export and baseline controls.
 
-**첫 번째로 해볼 일**은 일정이 비어 있는 업무를 찾는 겁니다. 대시보드에서 **WBS에서 일정 미정 업무 찾기**를 누르면 해당 업무와 상위 단계가 함께 열립니다. **CSV 다운로드**를 누르면 필터에 맞는 업무만 파일로 남길 수 있습니다. [체험판 소스와 검증 방법](demo/README.md)
+![Folio dashboard with daily workload, status breakdown, deadline heatmap and task hierarchy](screenshots/projects-dashboard-en.png)
 
-## 빠른 시작
+## Keep working after you close the demo
 
-체험판에서 바꾼 내용은 탭을 닫거나 새로고침하면 사라집니다. 프로젝트 초안을 계속 보관하거나 일지와 문서를 쓰려면 아래 방법으로 전체 앱을 실행하세요. 체험판의 CSV는 목록 확인용이며 전체 앱에 초안을 자동으로 옮겨주지는 않습니다.
+1. Choose **Backup and restore → Download JSON backup** before reloading. One file holds the current project, including hidden tasks, descriptions, assignees, hierarchy, predecessors and the schedule baseline. The file is unencrypted. Store it privately.
+2. Open **Backup and restore** in the demo or at `/projects` in the full app. Choose the original JSON file. Check the task count, links, baseline changes and proposed name.
+3. Select **Restore as new project**. The copy opens in WBS. Existing projects stay intact. **Undo** removes the copy and **Redo** brings it back.
 
-1. [Node.js 22](https://nodejs.org/en/download)와 npm을 준비하고 [예시 화면과 같은 버전의 ZIP](https://github.com/dayainow/folio/archive/30e1ff193dfc4d43bed6308770e13f1f177b0de4.zip)을 내려받아 압축을 풉니다.
-2. `package.json`이 있는 폴더에서 터미널을 열고 아래 두 줄을 실행합니다.
+Use **Export CSV** for a filtered list. Use the full app’s data import for journal and document backups. [File limits and recovery](docs/projects.md#project-backup)
+
+## Jump to a view or task
+
+Press **⌘K** on Mac or **Ctrl+K** on Windows and Linux, or select **Find menus and tasks**. Try `weekly` to open Weekly workload, `#7` or `2.3` to edit Check keyboard navigation, or `Sora mobile` to combine an assignee and a title. Use **↑ ↓** to choose, **Enter** to open and **Esc** to close.
+
+Quick search covers the current project, including tasks hidden by filters. The shortcut stays out of input fields and open dialogs. If the **Search tasks** filter leaves the list empty, choose **Clear filters and show all tasks**.
+
+Press **Tab** when you enter the page, then **Enter** on **Skip to current view**. In WBS, focus a task name or checkbox and use **↑ ↓** or **Home / End** to move across rows and pages. **Enter** on a name opens the task. On a checkbox, press **Space**, move to another checkbox and press **Shift+Space** to select a range. **Esc** clears the selection.
+
+For larger projects, **WBS** and **Gantt** show 50 rows at a time. Choose a range above or below the list to jump straight to rows 951–1000. Quick search checks every task. Use **Page Up** and **Page Down** to move 50 results at a time. In WBS, **Select tasks on all pages** follows the current filters and skips collapsed children. CSV includes every matching task, even inside collapsed branches.
+
+## Try a release review
+
+The examples below start from the original ten tasks. If you have already edited them, open **Folio.html** in a new tab to try another example while keeping your current tab open.
+
+1. On the dashboard, choose **Find unscheduled tasks in WBS**. #7 **Check keyboard navigation** appears under Development.
+2. Open #7. Set **Start date** and **End date** to the 17th and 19th of this month. Change **Status** to **In Progress** and select **Save changes**.
+3. Open **Gantt** to see two days of overlap with **Adjust the mobile layout**. On **Kanban**, drag #7 to **Review**. The dashboard's review count goes from one to two.
+4. Use **Calendar** for daily planning or **Roadmap** for milestones. Choose **Export CSV** to download the filtered list with column names in the selected language.
+
+Use **Undo** and **Redo** to step through up to 30 draft edits in the current tab. Saving a new edit clears the redo list.
+
+The preview forgets changes when you reload or close the tab. CSV exports omit descriptions. Importing creates new drafts. [Inspect the preview build](demo/README.md).
+
+## Check weekly assignments
+
+1. Open **Weekly workload**. In **Unscheduled**, open **Check keyboard navigation**. Set the dates to the 17th–19th of the sample month and **Task assignee** to **Sora**. Choose **Save changes**.
+2. Jump to the 17th. Select **2!** in Sora’s row to see both tasks, including **Adjust the mobile layout**. Select a task name to edit it or **WBS ↗** to focus its row in the hierarchy.
+3. Reassign the keyboard check to **Jun**. The overlap disappears. **Undo** brings it back.
+
+The week runs from Monday through Sunday. The count includes each task once, even if it spans several days. Overlaps mark shared dates for one person. Phases and completed tasks are excluded by default. Select **Include completed** to review past work. Assignees and tasks have separate 50-row pages. **Export CSV** saves all matching tasks across pages.
+
+## Review tasks in sequence
+
+Open a task in **Kanban**, **WBS** or **Gantt**. Use **−1d** or **+7d** to shift its dates without changing the duration. **Save and next** opens the next task in the same column or list. Use **Ctrl+Shift+Enter** to keep going or **Ctrl+Enter** to save and close. On Mac, use **⌘** in place of **Ctrl**.
+
+## Assign two tasks at once
+
+1. In **WBS**, choose **Unassigned** and check **Select visible tasks (2)**. Only **Check keyboard navigation** and **Write the user guide** are selected. The two parent rows show where they belong.
+2. Set **Change assignee** to **Sora** and **Change status** to **In Progress**. Choose **Apply (2)**. Both tasks leave the unassigned list.
+3. Choose **Undo** once to bring both back. **Redo** reapplies both changes. Choose **All** to see the new assignments.
+
+To change just one field, leave the other at **Keep current**. You can also enter a new name or choose **Unassign**. Shift-click a second checkbox to select a range.
+
+## Link tasks in order
+
+Open **Check keyboard navigation** in WBS. Its parent is **Development**. Choose **Add predecessor → Build the search page**, then **Save changes**. The WBS shows the predecessor number under the task. On the dashboard, switch between **Hierarchy** and **Dependencies** to see which tasks belong together and which should finish first. Linking tasks keeps their dates unchanged.
+
+To keep links in a CSV, export all tasks together. **Parent ID** stores the hierarchy. **Predecessor IDs** lists the tasks that should finish first.
+
+## Remember why dates changed
+
+Enter a reason in the task editor. Open **Project decisions** in WBS or Gantt to find the note and dates. On a [team server](docs/team-sharing.md), compare a published version with the previous one or the first shared plan. Each publication shows who shared it and when.
+
+## Preview a launch delay
+
+Edit an existing task and select **Preview project impact**. Compare the latest end date and each affected assignee’s overlap days before moving linked tasks. Expand an assignee to see which tasks overlap. Counts include hidden tasks and exclude completed work, phases and unassigned tasks.
+
+1. In WBS, open **Write the user guide**. Add **Adjust the mobile layout** as its predecessor and save. Then open **Approve the launch**, add **Write the user guide** as its predecessor and save.
+2. Change the end date of **Adjust the mobile layout** from the 18th to the 21st of this month. Select **Save changes**. The preview moves the guide from the 20th–24th to the 22nd–26th and approval from the 26th to the 27th. Nothing has been saved yet.
+3. **Cancel** returns to the edit. **Save predecessor only** keeps the other dates and shows the overlap in Gantt. **Apply all (3)** saves all three dates together. One **Undo** restores the original schedule.
+
+You can also trigger the preview by moving or extending a Gantt bar. Folio keeps task durations in calendar days and checks linked tasks across the project, including those hidden by filters. Completed and unscheduled successors stay in place. Finishing early leaves later plans intact.
+
+## Compare a plan with its baseline
+
+In **WBS** or **Gantt**, choose **Save baseline** before trying the launch delay above. This records the dates of every task in the selected project, including hidden tasks. After **Apply all (3)**, the project ends one day later. Choose **Dates changed** in WBS to see why. The layout ends three days later, the guide two days later, and approval one day later. In Gantt, the thin line below each bar marks the original dates.
+
+Each project has one baseline. You can replace or remove it without changing task dates. The full app keeps it in the same browser at the same address. Reopen the project to compare dates again. The offline demo clears it on reload. CSV exports contain current dates only.
+
+## Start with a project template
+
+Open **Templates** and select software development, customer implementation, or product launch. Name your project, choose a start date, review the phases, then select **Create project**. Leave the name blank to use the template name. Weekends are skipped by default. Public holidays are not included in the calculation.
+
+The WBS opens with just your new plan. Use **Project** in the header to switch back to the sample or another plan. All seven views, new tasks, imports, and CSV exports follow the selected project. **Undo** immediately after creation returns you to the previous project. The full app remembers your selection on reload in the same tab. Reloading the demo clears your projects.
+
+## Bring your own plan
+
+Copy cells in Excel, including the column names. Open **WBS** and press **Ctrl+V** or **⌘V** outside a text field. On mobile, choose **Paste table** and paste into the box. Check the mapped columns and preview, fix any flagged rows, then confirm the draft count.
+
+For an XLSX, CSV, or TSV file, choose **Import** and select the file. Only the task name is required. Use **ID** and **Parent ID** for a hierarchy. [Try a four-row launch plan](demo/launch-import.csv?raw=true).
+
+Both methods run locally. Confirming adds new drafts, even if you import the same rows twice. **Undo** removes the last batch. The full app keeps drafts in this browser. The demo clears them on reload. [Supported columns and limits](docs/projects.md#file-import)
+
+## Try the demo with Docker
+
+From a checkout of this branch, run:
+
+```sh
+docker compose -f compose.preview.yaml up
+```
+
+Open [the local demo](http://127.0.0.1:3458). Docker pulls a Python image on first use. The container serves the bundled example on localhost. It needs no API keys, project files, or database. Stop it with Ctrl+C and remove it with `docker compose -f compose.preview.yaml down`.
+
+## Run the full app
+
+Install [Node.js 22](https://nodejs.org/en/download) with npm. On this GitHub branch, choose **Code → Download ZIP**, extract the source archive and open a terminal in the folder containing `package.json`. The smaller **Folio.zip** above contains only the offline preview.
 
 ```bash
 npm ci
 npm run dev:projects
 ```
 
-3. 터미널을 켜 둔 채 **[제품 출시 프로젝트 열기 →](http://127.0.0.1:3457/projects)** 를 누르세요. 이번 달 일정으로 채워진 대시보드가 열립니다.
+Open [Projects](http://127.0.0.1:3457/projects). The dashboard should show **10 tasks**. If you saved a preview backup, use **Backup and restore → Restore as new project**. To stop, press **Ctrl+C**. Next time, run only `npm run dev:projects` from the same folder.
 
-다음부터는 같은 폴더에서 `npm run dev:projects`만 실행하세요. 종료할 때는 터미널에서 `Ctrl+C`를 누릅니다.
+Use the same browser profile and address to reopen drafts. Clearing site data removes them. Sharing is [opt-in](docs/team-sharing.md#local-two-browser-trial). Drafts never write back to OpenProject.
 
-> **전체 앱에서 바꾼 내용은 어디에 저장되나요?**<br>
-> 프로젝트에서 **초안 저장**을 누르면 지금 쓰는 브라우저의 **내 초안**에 남습니다. 같은 브라우저와 주소로 다시 열어 보세요. 다른 기기나 팀원에게 자동으로 공유되지 않으며, 사이트 데이터를 지우면 초안도 삭제됩니다.
+[Open the journal and Markdown workspace](http://127.0.0.1:3457/)
 
-## 출시 전 점검
+## Explore Folio
 
-출시 승인은 26일입니다. 그런데 개발 업무 하나에 날짜가 빠져 있습니다. 예시 프로젝트에서 이 일을 찾아 일정에 넣어 보세요.
+[Project guide](docs/projects.md) · [Contributing](docs/CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Changelog](VERSION.md)
 
-### 1. WBS에서 빠진 일정 찾기
+## License
 
-**WBS → 일정 미정**을 누르면 **2.3 키보드 탐색 점검**과 상위 단계인 **제품 개발**이 함께 보입니다. 업무를 열어 시작일을 이번 달 17일, 종료일을 19일로 정하세요. 상태를 **진행 중**으로 바꾸고 **초안 저장**을 누릅니다.
-
-![WBS에서 제품 개발 아래 2.3 키보드 탐색 점검의 담당자와 일정이 비어 있는 모습](screenshots/projects-wbs.png)
-
-### 2. 간트차트에서 겹치는 작업 확인하기
-
-**간트차트**를 열면 방금 저장한 **#7 키보드 탐색 점검**이 17일부터 19일까지 표시됩니다. 바로 위의 **모바일 레이아웃 조정**과 이틀이 겹칩니다. 두 일을 같은 사람이 맡아도 될지 판단할 수 있습니다.
-
-![간트차트에서 17일과 18일에 모바일 레이아웃 조정과 키보드 탐색 점검이 겹치고 26일에 출시 승인 마일스톤이 있는 모습](screenshots/projects-gantt.png)
-
-### 3. 칸반에서 다음 검토 준비하기
-
-**칸반 보드**의 **진행 중** 열에서 같은 업무를 찾아보세요. 점검을 마쳤다면 카드를 **검토**로 옮기고, 대시보드로 돌아가면 **검토 대기**가 1건에서 2건으로 늘어납니다.
-
-![칸반 보드의 진행 중 열에 추가된 키보드 탐색 점검과 검토 중인 검색 화면 구현](screenshots/projects-board.png)
-
-날짜를 먼저 정하고 싶다면 **캘린더**, 출시 단계와 마일스톤을 함께 보고 싶다면 **로드맵**을 열어보세요. [여섯 가지 보기 사용법](docs/projects.md)
-
-## 일정이 바뀐 이유도 남겨두세요
-
-[일지와 문서 열기](http://127.0.0.1:3457/)에서 오늘의 결정과 다음에 확인할 일을 기록하세요. 반복해서 쓰는 검수 기준은 Markdown 문서로 만들고, 일지에서 `[[출시 체크리스트]]`처럼 연결할 수 있습니다. 나중에 `Cmd/Ctrl + K`로 다시 찾으세요.
-
-<details>
-<summary>일지 화면과 연동 옵션 보기</summary>
-
-![날짜별 기록과 태그를 볼 수 있는 Folio 일지](screenshots/dashboard.png)
-
-- **GitHub**에서 공개 저장소의 이슈, PR, 커밋을 찾아 업무에 연결할 수 있습니다. 연결 정보는 브라우저에 저장됩니다.
-- **OpenProject**는 별도 Python 클라이언트가 있는 로컬 개발 환경에서 조회할 수 있습니다. Folio의 초안은 원본을 변경하지 않습니다.
-
-[연동 설정과 제한 사항](docs/projects.md) · [저장 방식](docs/GETTING-STARTED.md) · [문제 해결](docs/TROUBLESHOOTING.md)
-
-</details>
-
-## 더 알아보기
-
-[기능 안내](docs/FEATURES.md) · [기여 방법](docs/CONTRIBUTING.md) · [아키텍처](docs/ARCHITECTURE.md) · [배포](docs/DEPLOY.md) · [보안](docs/SECURITY.md) · [MCP](docs/MCP-GUIDE.md) · [버전 이력](VERSION.md) · [이전 기능별 안내와 릴리스 기록](https://github.com/dayainow/folio/blob/cc7120d92374bd4e53255589e84b1b3df615196a/README.md)
-
-## 라이선스
-
-Copyright (c) dayainow. All rights reserved.
-
-사전 허가 없이 복제·재배포·상업적 이용을 할 수 없습니다.
-기여 시 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)를 따라 주세요.
+Copyright (c) dayainow. All rights reserved. Copying, redistribution, and commercial use require prior permission.

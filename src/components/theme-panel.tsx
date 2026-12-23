@@ -3,7 +3,9 @@
 /**
  * P65 — 테마 / 접근성 설정 패널
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useI18n } from '@/components/i18n-provider'
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   Copy,
   Download,
@@ -17,7 +19,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { announceToScreenReader } from '@/lib/a11y'
 import {
   getHighContrast,
   getStoredThemePreference,
@@ -74,29 +75,33 @@ export function ThemeSettingsPanel({
   open: boolean
   onClose: () => void
 }) {
+  return open ? createPortal(<ThemeDialog onClose={onClose} />, document.body) : null
+}
+
+function ThemeDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n()
   const titleId = useId()
+  const panel = useRef<HTMLDialogElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [pref, setPref] = useState<ThemePreference>('light')
-  const [contrast, setContrast] = useState(false)
-  const [appearance, setAppearance] = useState<AppearancePrefs>(() => loadAppearance())
-  const [presets, setPresets] = useState<ThemePreset[]>([])
-  const [name, setName] = useState('내 테마')
+  const [pref, setPref] = useState<ThemePreference>(getStoredThemePreference)
+  const [contrast, setContrast] = useState(getHighContrast)
+  const [appearance, setAppearance] = useState<AppearancePrefs>(loadAppearance)
+  const [presets, setPresets] = useState<ThemePreset[]>(listThemePresets)
+  const [name, setName] = useState(t('appearance.defaultName'))
   const [primary, setPrimary] = useState('#0f766e')
   const [accent, setAccent] = useState('#14b8a6')
   const [msg, setMsg] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const t = window.setTimeout(() => {
-      setPref(getStoredThemePreference())
-      setContrast(getHighContrast())
-      setAppearance(loadAppearance())
-      setPresets(listThemePresets())
-    }, 0)
-    return () => window.clearTimeout(t)
-  }, [open])
-
-  if (!open) return null
+  useLayoutEffect(() => {
+    const dialog = panel.current!
+    const origin = document.activeElement
+    dialog.showModal()
+    dialog.querySelector('button')?.focus()
+    return () => {
+      dialog.close()
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus()
+    }
+  }, [])
 
   const updateAppearance = (patch: Partial<AppearancePrefs>) => {
     const next = { ...appearance, ...patch }
@@ -105,22 +110,21 @@ export function ThemeSettingsPanel({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[75] flex items-end justify-center sm:items-center"
-      role="dialog"
-      aria-modal
+    <dialog
+      ref={panel}
+      className="m-auto w-full max-w-lg rounded-2xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40"
       aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
     >
-      <button type="button" className="absolute inset-0 bg-black/40" aria-label="닫기" onClick={onClose} />
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border bg-background shadow-xl sm:rounded-2xl">
+      <div className="flex max-h-[92dvh] flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div>
             <h2 id={titleId} className="text-sm font-semibold">
-              테마 · 접근성
+              {t('appearance.heading')}
             </h2>
-            <p className="text-[11px] text-muted-foreground">Light / Dark / System · 고대비 · 프리셋</p>
           </div>
-          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={onClose} aria-label="닫기">
+          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={onClose} aria-label={t('common.close')}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -128,41 +132,41 @@ export function ThemeSettingsPanel({
         <div className="space-y-4 overflow-y-auto px-4 py-3 text-sm">
           <section className="space-y-2" aria-labelledby="theme-mode-label">
             <p id="theme-mode-label" className="text-[11px] font-medium text-muted-foreground">
-              테마
+              {t('appearance.mode')}
             </p>
             <div className="flex flex-wrap gap-1.5">
               <PrefButton
                 active={pref === 'light'}
-                label="라이트"
+                label={t('settings.themeLight')}
                 onClick={() => {
                   setStoredThemePreference('light')
                   setPref('light')
-                  announceToScreenReader('라이트 테마')
+                  setMsg(t('settings.themeLight'))
                 }}
               >
-                <Sun className="h-3.5 w-3.5" /> 라이트
+                <Sun className="h-3.5 w-3.5" /> {t('settings.themeLight')}
               </PrefButton>
               <PrefButton
                 active={pref === 'dark'}
-                label="다크"
+                label={t('settings.themeDark')}
                 onClick={() => {
                   setStoredThemePreference('dark')
                   setPref('dark')
-                  announceToScreenReader('다크 테마')
+                  setMsg(t('settings.themeDark'))
                 }}
               >
-                <Moon className="h-3.5 w-3.5" /> 다크
+                <Moon className="h-3.5 w-3.5" /> {t('settings.themeDark')}
               </PrefButton>
               <PrefButton
                 active={pref === 'system'}
-                label="시스템"
+                label={t('appearance.system')}
                 onClick={() => {
                   setStoredThemePreference('system')
                   setPref('system')
-                  announceToScreenReader('시스템 테마')
+                  setMsg(t('appearance.system'))
                 }}
               >
-                <Monitor className="h-3.5 w-3.5" /> 시스템
+                <Monitor className="h-3.5 w-3.5" /> {t('appearance.system')}
               </PrefButton>
             </div>
             <label className="flex items-center gap-2 text-xs">
@@ -172,28 +176,28 @@ export function ThemeSettingsPanel({
                 onChange={(e) => {
                   setHighContrast(e.target.checked)
                   setContrast(e.target.checked)
-                  announceToScreenReader(e.target.checked ? '고대비 켜짐' : '고대비 꺼짐')
+                  setMsg(t(e.target.checked ? 'appearance.contrastOn' : 'appearance.contrastOff'))
                 }}
               />
-              고대비 (WCAG AAA 지향 · 굵은 포커스)
+              {t('appearance.contrast')}
             </label>
           </section>
 
           <section className="space-y-2 rounded-xl border p-3" aria-labelledby="a11y-label">
             <p id="a11y-label" className="text-[11px] font-medium">
-              접근성
+              {t('appearance.accessibility')}
             </p>
             <label className="flex flex-col gap-1 text-[11px]">
-              글자 크기
+              {t('appearance.font')}
               <select
                 className="h-8 rounded-md border bg-background px-2 text-xs"
                 value={appearance.fontScale}
                 onChange={(e) => updateAppearance({ fontScale: e.target.value as FontScale })}
               >
-                <option value="sm">작게</option>
-                <option value="md">보통</option>
-                <option value="lg">크게</option>
-                <option value="xl">더 크게</option>
+                <option value="sm">{t('appearance.small')}</option>
+                <option value="md">{t('appearance.normal')}</option>
+                <option value="lg">{t('appearance.large')}</option>
+                <option value="xl">{t('appearance.larger')}</option>
               </select>
             </label>
             <label className="flex items-center gap-2 text-xs">
@@ -202,7 +206,7 @@ export function ThemeSettingsPanel({
                 checked={appearance.boldText}
                 onChange={(e) => updateAppearance({ boldText: e.target.checked })}
               />
-              굵은 텍스트 강조
+              {t('appearance.bold')}
             </label>
             <label className="flex items-center gap-2 text-xs">
               <input
@@ -210,10 +214,10 @@ export function ThemeSettingsPanel({
                 checked={appearance.strongFocus}
                 onChange={(e) => updateAppearance({ strongFocus: e.target.checked })}
               />
-              포커스 표시기 강화
+              {t('appearance.focus')}
             </label>
             <label className="flex flex-col gap-1 text-[11px]">
-              모션
+              {t('appearance.motion')}
               <select
                 className="h-8 rounded-md border bg-background px-2 text-xs"
                 value={appearance.reduceMotion}
@@ -221,28 +225,28 @@ export function ThemeSettingsPanel({
                   updateAppearance({ reduceMotion: e.target.value as ReduceMotionPref })
                 }
               >
-                <option value="system">시스템 (prefers-reduced-motion)</option>
-                <option value="reduce">항상 모션 감소</option>
-                <option value="no-preference">애니메이션 허용</option>
+                <option value="system">{t('appearance.auto')}</option>
+                <option value="reduce">{t('appearance.reduce')}</option>
+                <option value="no-preference">{t('appearance.allow')}</option>
               </select>
             </label>
           </section>
 
           <section className="space-y-2 rounded-xl border p-3" aria-labelledby="preset-label">
             <p id="preset-label" className="text-[11px] font-medium">
-              커스텀 테마 프리셋
+              {t('appearance.presets')}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1 text-[11px]">
-                이름
+                {t('appearance.name')}
                 <Input className="h-8 text-xs" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <label className="flex flex-col gap-1 text-[11px]">
-                Primary
+                {t('appearance.primary')}
                 <Input type="color" className="h-8 p-1" value={primary} onChange={(e) => setPrimary(e.target.value)} />
               </label>
               <label className="flex flex-col gap-1 text-[11px]">
-                Accent
+                {t('appearance.accent')}
                 <Input type="color" className="h-8 p-1" value={accent} onChange={(e) => setAccent(e.target.value)} />
               </label>
             </div>
@@ -252,7 +256,7 @@ export function ThemeSettingsPanel({
               className="h-8 gap-1 text-xs"
               onClick={() => {
                 const p = createThemePreset({
-                  name,
+                  name: name.trim() || t('appearance.defaultName'),
                   primary,
                   accent,
                   fontScale: appearance.fontScale,
@@ -260,11 +264,11 @@ export function ThemeSettingsPanel({
                 applyThemePreset(p)
                 setPresets(listThemePresets())
                 setAppearance(loadAppearance())
-                setMsg(`저장 · 적용: ${p.name}`)
+                setMsg(t('appearance.saved', { name: p.name }))
               }}
             >
               <Palette className="h-3.5 w-3.5" />
-              저장 후 적용
+              {t('appearance.save')}
             </Button>
             <ul className="max-h-40 space-y-1 overflow-y-auto">
               {presets.map((p) => (
@@ -286,7 +290,7 @@ export function ThemeSettingsPanel({
                     onClick={() => {
                       applyThemePreset(p)
                       setAppearance(loadAppearance())
-                      setMsg(`적용: ${p.name}`)
+                      setMsg(t('appearance.applied', { name: p.name }))
                     }}
                   >
                     {p.name}
@@ -296,12 +300,12 @@ export function ThemeSettingsPanel({
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7"
-                    aria-label={`${p.name} 내보내기`}
+                    aria-label={t('appearance.copy', { name: p.name })}
                     onClick={async () => {
                       const json = exportPresetJson(p)
                       try {
                         await navigator.clipboard.writeText(json)
-                        setMsg('클립보드에 복사됨')
+                        setMsg(t('appearance.copied'))
                       } catch {
                         const blob = new Blob([json], { type: 'application/json' })
                         const url = URL.createObjectURL(blob)
@@ -310,7 +314,7 @@ export function ThemeSettingsPanel({
                         a.download = `folio-theme-${p.name}.json`
                         a.click()
                         URL.revokeObjectURL(url)
-                        setMsg('JSON 다운로드')
+                        setMsg(t('appearance.downloaded'))
                       }
                     }}
                   >
@@ -321,7 +325,7 @@ export function ThemeSettingsPanel({
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7"
-                    aria-label={`${p.name} 다운로드`}
+                    aria-label={t('appearance.download', { name: p.name })}
                     onClick={() => {
                       const json = exportPresetJson(p)
                       const blob = new Blob([json], { type: 'application/json' })
@@ -341,7 +345,7 @@ export function ThemeSettingsPanel({
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7 text-destructive"
-                      aria-label={`${p.name} 삭제`}
+                      aria-label={t('appearance.delete', { name: p.name })}
                       onClick={() => {
                         setPresets(deleteThemePreset(p.id))
                         setAppearance(loadAppearance())
@@ -362,7 +366,7 @@ export function ThemeSettingsPanel({
                 onClick={() => fileRef.current?.click()}
               >
                 <Upload className="h-3.5 w-3.5" />
-                가져오기
+                {t('appearance.import')}
               </Button>
               <Button
                 type="button"
@@ -372,14 +376,15 @@ export function ThemeSettingsPanel({
                 onClick={() => {
                   applyThemePreset(null)
                   setAppearance(loadAppearance())
-                  setMsg('커스텀 해제')
+                  setMsg(t('appearance.cleared'))
                 }}
               >
-                프리셋 해제
+                {t('appearance.clear')}
               </Button>
               <input
                 ref={fileRef}
                 type="file"
+                aria-label={t('appearance.import')}
                 accept="application/json,.json"
                 className="hidden"
                 onChange={async (e) => {
@@ -391,9 +396,9 @@ export function ThemeSettingsPanel({
                     applyThemePreset(p)
                     setPresets(listThemePresets())
                     setAppearance(loadAppearance())
-                    setMsg(`가져옴: ${p.name}`)
+                    setMsg(t('appearance.imported', { name: p.name }))
                   } catch {
-                    setMsg('가져오기 실패')
+                    setMsg(t('appearance.failed'))
                   }
                   e.target.value = ''
                 }}
@@ -401,14 +406,15 @@ export function ThemeSettingsPanel({
             </div>
           </section>
 
-          {msg && <p className="text-[11px] text-muted-foreground">{msg}</p>}
+          <p role="status" className="text-xs text-muted-foreground">{msg}</p>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }
 
 export function ThemeSettingsButton({ className }: { className?: string }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const onOpen = () => setOpen(true)
@@ -422,10 +428,11 @@ export function ThemeSettingsButton({ className }: { className?: string }) {
         size="sm"
         variant="outline"
         className={cn('h-7 gap-1 px-2 text-[11px]', className)}
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <Palette className="size-3.5" aria-hidden />
-        테마
+        {t('appearance.mode')}
       </Button>
       <ThemeSettingsPanel open={open} onClose={() => setOpen(false)} />
     </>

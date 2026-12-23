@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { FolderKanban, RotateCcw } from "lucide-react";
 import { example } from "../src/app/api/openproject/example";
 
@@ -21,17 +21,31 @@ export default function Brand({
   children: ReactNode;
   className: string;
 }) {
-  return <span className={className}>{children}</span>;
+  return <div className={className}>{children}</div>;
 }
+type Language = "ko" | "en";
+const LanguageContext = createContext<{locale:Language;setLocale:(value:Language)=>void}>({
+  locale:"ko", setLocale:()=>{},
+});
+export function PreviewLanguage({children}:{children:ReactNode}) {
+  const [locale,choose]=useState<Language>(navigator.language.startsWith("en") ? "en" : "ko");
+  useEffect(()=>{
+    document.documentElement.lang=locale;
+  },[locale]);
+  return <LanguageContext.Provider value={{locale,setLocale:choose}}>{children}</LanguageContext.Provider>;
+}
+export function useI18n() { return useContext(LanguageContext); }
 export function ThemeToggle() {
+  const en=useI18n().locale==="en";
+  const label=en ? "Reset demo" : "예시 초기화";
   return (
     <button
       type="button"
       className="resetSample"
-      title="예시 초기화"
-      aria-label="예시 초기화"
+      title={label}
+      aria-label={label}
       onClick={() => {
-        if (confirm("이 탭에서 바꾼 내용을 모두 지우고 예시로 돌아갈까요?"))
+        if (confirm(en ? "Discard all changes in this tab and reset the demo?" : "이 탭에서 바꾼 내용을 모두 지우고 예시로 돌아갈까요?"))
           location.reload();
       }}
     >

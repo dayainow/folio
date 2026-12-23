@@ -25,7 +25,7 @@ export type Point = {
   done: boolean;
   before: string[];
 };
-export function points(rows: Task[]): Point[] {
+export function points(rows: Task[], relation: "hierarchy" | "dependencies" = "hierarchy"): Point[] {
   const ids = new Set(rows.map((t) => t.id));
   return rows.map((t) => ({
     key: "#" + t.id,
@@ -36,7 +36,9 @@ export function points(rows: Task[]): Point[] {
     end: t.end,
     done: t.status === "Done",
     task: t,
-    before: t.parent !== null && ids.has(t.parent) ? ["#" + t.parent] : [],
+    before: relation === "dependencies"
+      ? (t.predecessorIds ?? []).filter((id) => ids.has(id)).map((id) => "#" + id)
+      : t.parent !== null && ids.has(t.parent) ? ["#" + t.parent] : [],
   }));
 }
 export function period(items: Point[], first: string, length: number) {

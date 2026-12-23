@@ -1,3 +1,4 @@
+import { useProjectLanguage } from "./project-language";
 import { useState, useId, useMemo } from "react";
 import {
   ChevronDown,
@@ -28,24 +29,28 @@ const md = (day: string) => day.slice(5).replace("-", "/");
 type Props = {
   rows: Task[];
   open: (t: Task) => void;
+  numbers?: ReadonlyMap<number, string>;
+  initialDate?: Date;
 };
 type Selection = {
   kind: "active" | "due" | "status" | "missing";
   value: string;
 };
-export function Insights({ rows, open }: Props) {
+export function Insights({ rows, open, numbers, initialDate }: Props) {
+  const { en, tr } = useProjectLanguage();
   const [bars, setBars] = useState(true);
-  const [offset, move] = useState(0);
+  const today = iso(new Date());
+  const [first, move] = useState(() => monday(initialDate ? iso(initialDate) : today));
+  const displayNumber = (t: Point) => numbers?.get(t.task.id) ?? t.key;
   const [selection, select] = useState<Selection | null>(null);
   const [node, pick] = useState("");
+  const [dependencies, setDependencies] = useState(false);
   const [trail, setTrail] = useState<string[]>([]);
   const [expanded, expand] = useState(false);
   const [limit, more] = useState(6);
   const [hover, point] = useState<number | null>(null);
-  const today = iso(new Date()),
-    first = shift(monday(today), offset * 7);
   const id = useId().replaceAll(":", "");
-  const items = useMemo(() => points(rows), [rows]);
+  const items = useMemo(() => points(rows, dependencies ? "dependencies" : "hierarchy"), [rows, dependencies]);
   const days = useMemo(() => period(items, first, 42), [items, first]);
   const daily = days.slice(0, 21);
   const high = Math.max(1, ...daily.map((d) => d.active.length));
@@ -55,12 +60,12 @@ export function Insights({ rows, open }: Props) {
   const peakLabel =
     peaks.length <= 2
       ? peaks.map((d) => md(d.day)).join(", ")
-      : md(peaks[0].day) + " 외 " + (peaks.length - 1) + "일";
+      : md(peaks[0].day) + " " + tr("외") + " " + (peaks.length - 1) + (en ? " more days" : "일");
   const highest = Math.max(0, ...days.map((d) => d.due.length));
   const missing = items.filter((t) => !t.start || !t.end);
   const slice = slices(items).map((s) => ({
     ...s,
-    label: statuses[s.key] || s.key,
+    label: en ? s.key : statuses[s.key] || s.key,
   }));
   const predecessors = new Set(items.flatMap((t) => t.before));
   const candidates = items.filter(
@@ -105,42 +110,42 @@ export function Insights({ rows, open }: Props) {
       .join(" ");
   const outline = line((d) => d.active.length);
   const remaining = line((d) => d.active.filter((t) => !t.done).length);
-  const source = "조회 업무";
+  const source = tr("조회 업무");
   const result = selection && selected && (
     <div
       id={id + "-results"}
       className="vizResult"
       role="region"
-      aria-label="선택한 업무"
+      aria-label={tr("선택한 업무")}
     >
       <div>
         <strong>
           {selection.kind === "status"
-            ? source + " · " + (statuses[selection.value] || selection.value)
+            ? source + " · " + (en ? selection.value : statuses[selection.value] || selection.value)
             : source +
               " · " +
               (selection.kind === "missing"
-                ? "기간 미정"
+                ? tr("기간 미정")
                 : selection.value +
-                  (selection.kind === "due" ? " 마감" : " 일정"))}{" "}
-          · {selected.length}건
+                  (selection.kind === "due" ? " " + tr("마감") : " " + tr("일정")))}{" "}
+          · {selected.length}{tr("건")}
         </strong>
-        <button onClick={() => select(null)}>닫기</button>
+        <button onClick={() => select(null)}>{tr("닫기")}</button>
       </div>
-      {!selected.length && <small>해당하는 업무가 없습니다.</small>}
+      {!selected.length && <small>{tr("해당하는 업무가 없습니다.")}</small>}
       {selected.slice(0, limit).map((t) => (
         <button className="vizItem" key={t.key} onClick={() => visit(t)}>
-          <b>{t.key}</b>
+          <b>{displayNumber(t)}</b>
           <span>{t.title}</span>
           <small>
-            {t.owner || "미배정"} · {t.done ? "완료" : t.end || "마감 미정"}
+            {t.owner || tr("미배정")} · {t.done ? tr("완료") : t.end || tr("마감 미정")}
           </small>
           <ChevronRight size={14} />
         </button>
       ))}
       {selected.length > limit && (
         <button onClick={() => more(limit + 10)}>
-          더 보기 · {selected.length - limit}건 남음
+          {tr("더 보기 ·")} {selected.length - limit}{tr("건 남음")}
         </button>
       )}
     </div>
@@ -158,33 +163,33 @@ export function Insights({ rows, open }: Props) {
     <div className={current ? "vizStage mainStage" : "vizStage"}>
       <span className="flowLabel">{label}</span>
       <div>
-        {!rows.length && <small>없음</small>}
+        {!rows.length && <small>{tr("없음")}</small>}
         {rows.slice(0, expanded ? rows.length : 3).map((t) => (
           <div className="flowRow" key={t.key}>
             <button
               className="flowTask"
               id={current ? id + "-current" : undefined}
-              title={current ? "업무 상세 열기" : "이 업무를 기준으로 보기"}
+              title={current ? tr("업무 상세 열기") : tr("이 업무를 기준으로 보기")}
               aria-label={
-                t.key +
+                displayNumber(t) +
                 " " +
                 t.title +
-                (current ? " 상세 열기" : " 기준으로 보기")
+                (current ? " " + tr("상세 열기") : " " + tr("기준으로 보기"))
               }
               onClick={() => (current ? visit(t) : follow(t.key))}
             >
               <span className="flowName">
-                <span>{t.key}</span> {t.title}
+                <span>{displayNumber(t)}</span> {t.title}
               </span>
-              <small>{t.owner || "미배정"}</small>
+              <small>{t.owner || tr("미배정")}</small>
               <small data-done={t.done || undefined} title={t.end}>
-                {t.done ? "완료" : t.end ? md(t.end) : "미정"}
+                {t.done ? tr("완료") : t.end ? md(t.end) : tr("미정")}
               </small>
             </button>
             <button
               className="flowOpen"
-              aria-label={t.key + " 업무 상세 열기"}
-              title="업무 상세 열기"
+              aria-label={displayNumber(t) + " " + tr("업무 상세 열기")}
+              title={tr("업무 상세 열기")}
               onClick={() => visit(t)}
             >
               <ArrowUpRight size={16} />
@@ -193,37 +198,37 @@ export function Insights({ rows, open }: Props) {
         ))}
         {!expanded && rows.length > 3 && (
           <button className="flowMore" onClick={() => expand(true)}>
-            {label} 업무 {rows.length - 3}건 더 보기
+            {label} {tr("업무")} {rows.length - 3}{tr("건 더 보기")}
           </button>
         )}
       </div>
     </div>
   );
   return (
-    <section className="insights" aria-label="프로젝트 차트">
+    <section className="insights" aria-label={tr("프로젝트 차트")}>
       <div className="vizHead">
-        <h2>프로젝트 한눈에 보기</h2>
-        <small>현재 필터와 브라우저 초안 포함</small>
+        <h2>{tr("프로젝트 한눈에 보기")}</h2>
+        <small>{tr("현재 필터와 브라우저 초안 포함")}</small>
       </div>
       <div className="vizGrid">
         <section className="vizPanel vizArea">
           <h3>
             {bars ? <ChartColumn size={18} /> : <ChartArea size={18} />}
-            일별 예정 업무
-            <span className="plotMode" role="group" aria-label="차트 형태">
+            {tr("일별 예정 업무")}
+            <span className="plotMode" role="group" aria-label={tr("차트 형태")}>
               <button aria-pressed={bars} onClick={() => setBars(true)}>
-                막대
+                {tr("막대")}
               </button>
               <button aria-pressed={!bars} onClick={() => setBars(false)}>
-                면적
+                {tr("면적")}
               </button>
             </span>
           </h3>
           <div className="vizPeriod">
             <button
-              aria-label="이전 3주"
+              aria-label={tr("이전 3주")}
               onClick={() => {
-                move(offset - 3);
+                move(shift(first, -21));
                 select(null);
                 point(null);
               }}
@@ -234,9 +239,9 @@ export function Insights({ rows, open }: Props) {
               {first.slice(0, 4)}. {md(first)} – {md(daily[20].day)}
             </strong>
             <button
-              aria-label="다음 3주"
+              aria-label={tr("다음 3주")}
               onClick={() => {
-                move(offset + 3);
+                move(shift(first, 21));
                 select(null);
                 point(null);
               }}
@@ -245,12 +250,12 @@ export function Insights({ rows, open }: Props) {
             </button>
             <button
               onClick={() => {
-                move(0);
+                move(monday(today));
                 select(null);
                 point(null);
               }}
             >
-              이번 주
+              {tr("이번 주")}
             </button>
           </div>
           <div className="vizPlot" onMouseLeave={() => point(null)}>
@@ -323,7 +328,7 @@ export function Insights({ rows, open }: Props) {
               <button
                 key={d.day}
                 style={{ left: axis(i) / 6 + "%" }}
-                aria-label={d.day + " 일정 " + d.active.length + "건"}
+                aria-label={d.day + " " + tr("일정") + " " + d.active.length + tr("건")}
                 onMouseEnter={() => point(i)}
                 onFocus={() => point(i)}
                 onBlur={() => point(null)}
@@ -355,29 +360,29 @@ export function Insights({ rows, open }: Props) {
                 ? md(daily[hover].day) +
                   " · " +
                   daily[hover].active.length +
-                  "건"
+                  tr("건")
                 : peaks.length
-                  ? "최다 " + peakLabel + " · " + high + "건"
-                  : "이 기간에 예정된 업무 없음"}
+                  ? tr("최다") + " " + peakLabel + " · " + high + tr("건")
+                  : tr("이 기간에 예정된 업무 없음")}
             </span>
             {daily.some((d) => d.active.some((t) => t.done)) && (
-              <span>점선 · 현재 미완료</span>
+              <span>{tr("점선 · 현재 미완료")}</span>
             )}
             <button onClick={() => drill({ kind: "missing", value: "" })}>
-              기간 미정 {missing.length}건
+              {tr("기간 미정")} {missing.length}{tr("건")}
             </button>
           </div>
         </section>
         <section className="vizPanel vizPie">
           <h3>
             <ChartPie size={18} />
-            업무 상태 <small>{source}</small>
+            {tr("업무 상태")} <small>{source}</small>
           </h3>
           <div className="pieInner">
             <div className="piePlot">
               <svg
                 viewBox="0 0 120 120"
-                aria-label="업무 상태별 비중"
+                aria-label={tr("업무 상태별 비중")}
                 role="img"
               >
                 <circle
@@ -410,7 +415,7 @@ export function Insights({ rows, open }: Props) {
                       onClick={() => drill({ kind: "status", value: s.key })}
                     >
                       <title>
-                        {s.label} {s.rows.length}건
+                        {s.label} {s.rows.length}{tr("건")}
                       </title>
                     </circle>
                   ) : null;
@@ -422,7 +427,7 @@ export function Insights({ rows, open }: Props) {
                   (100 * items.filter((t) => t.done).length) /
                     Math.max(items.length, 1),
                 )}
-                % 완료
+                {tr("% 완료")}
               </div>
             </div>
             <div className="pieKey">
@@ -443,13 +448,13 @@ export function Insights({ rows, open }: Props) {
         <section className="vizPanel vizHeat">
           <h3>
             <CalendarDays size={18} />
-            마감 집중도 <small>{source} · 6주</small>
+            {tr("마감 집중도")} <small>{source} {tr("· 6주")}</small>
           </h3>
           <div className="vizPeriod">
             <button
-              aria-label="마감 이전 6주"
+              aria-label={tr("마감 이전 6주")}
               onClick={() => {
-                move(offset - 6);
+                move(shift(first, -42));
                 select(null);
                 point(null);
               }}
@@ -460,9 +465,9 @@ export function Insights({ rows, open }: Props) {
               {md(first)} – {md(days[41].day)}
             </strong>
             <button
-              aria-label="마감 다음 6주"
+              aria-label={tr("마감 다음 6주")}
               onClick={() => {
-                move(offset + 6);
+                move(shift(first, 42));
                 select(null);
                 point(null);
               }}
@@ -471,23 +476,23 @@ export function Insights({ rows, open }: Props) {
             </button>
             <button
               onClick={() => {
-                move(0);
+                move(monday(today));
                 select(null);
                 point(null);
               }}
             >
-              이번 주
+              {tr("이번 주")}
             </button>
           </div>
           <div className="heatCells">
-            {"월화수목금토일".split("").map((d) => (
+            {(en ? ["Mo","Tu","We","Th","Fr","Sa","Su"] : "월화수목금토일".split("")).map((d) => (
               <small key={d}>{d}</small>
             ))}
             {days.map((d) => (
               <button
                 key={d.day}
-                aria-label={d.day + " 마감 " + d.due.length + "건"}
-                title={d.day + " · " + d.due.length + "건"}
+                aria-label={d.day + " " + tr("마감") + " " + d.due.length + tr("건")}
+                title={d.day + " · " + d.due.length + tr("건")}
                 data-level={
                   d.due.length ? Math.ceil((4 * d.due.length) / highest) : 0
                 }
@@ -501,13 +506,13 @@ export function Insights({ rows, open }: Props) {
             ))}
           </div>
           <div className="vizFoot">
-            <small>마감일 미정 {items.filter((t) => !t.end).length}건</small>
+            <small>{tr("마감일 미정")} {items.filter((t) => !t.end).length}{tr("건")}</small>
             <span>
-              0건{" "}
+              {tr("0건")}{" "}
               {[0, 1, 2, 3, 4].map((n) => (
                 <i key={n} data-level={n} />
               ))}{" "}
-              최대 {highest}건
+              {tr("최대")} {highest}{tr("건")}
             </span>
           </div>
         </section>
@@ -515,13 +520,13 @@ export function Insights({ rows, open }: Props) {
           <div className="flowHeader">
             <h3>
               <Network size={18} />
-              업무 계층 <small>{source}</small>
+              {dependencies ? tr("업무 순서") : tr("업무 계층")} <small>{source}</small>
             </h3>
             {!!trail.length && (
               <button
                 className="flowBack"
-                title="이전 기준 업무"
-                aria-label="이전 기준 업무"
+                title={tr("이전 기준 업무")}
+                aria-label={tr("이전 기준 업무")}
                 onClick={() => follow(trail[trail.length - 1], true)}
               >
                 <Undo2 size={16} />
@@ -529,39 +534,53 @@ export function Insights({ rows, open }: Props) {
             )}
             {center && (
               <label className="flowChoose">
-                기준 변경 <ChevronDown size={15} />
+                {tr("기준 변경")} <ChevronDown size={15} />
                 <select
-                  aria-label="계층 기준 업무"
+                  aria-label={dependencies ? tr("순서 기준 업무") : tr("계층 기준 업무")}
                   value={center.key}
                   onChange={(e) => follow(e.target.value)}
                 >
                   {candidates.map((t) => (
                     <option key={t.key} value={t.key}>
-                      {t.key} {t.title}
+                      {displayNumber(t)} {t.title}
                     </option>
                   ))}
                 </select>
               </label>
             )}
           </div>
+          <div className="plotMode flowMode" role="group" aria-label={tr("업무 관계")}>
+            {[false, true].map((order) => (
+              <button key={String(order)} aria-pressed={dependencies === order}
+                onClick={() => {
+                  if (dependencies === order) return;
+                  setDependencies(order);
+                  pick(center?.key ?? "");
+                  setTrail([]);
+                  expand(false);
+                }}>
+                {order ? tr("선행·후속") : tr("상위·하위")}
+              </button>
+            ))}
+          </div>
           {center ? (
-            <div className="vizGraph">
+            <div className="vizGraph" data-dependencies={dependencies || undefined}>
               <div className="flowColumns">
-                <span>업무명</span>
-                <span>담당자</span>
-                <span>마감일</span>
+                <span>{tr("업무명")}</span>
+                <span>{tr("담당자")}</span>
+                <span>{tr("마감일")}</span>
               </div>
-              {stage("상위", graph.before)}
-              {stage("기준", [center], true)}
-              {stage("하위", graph.after)}
+              {stage(dependencies ? tr("선행") : tr("상위"), graph.before)}
+              {stage(tr("기준"), [center], true)}
+              {stage(dependencies ? tr("후속") : tr("하위"), graph.after)}
               {expanded && (
                 <button className="flowMore" onClick={() => expand(false)}>
-                  접기
+                  {tr("접기")}
                 </button>
               )}
             </div>
           ) : (
-            <p>조회 범위에 상위·하위 업무가 없습니다.</p>
+            <p>{dependencies ? tr("현재 조회 범위에 연결된 업무가 없습니다. 업무 상세에서 선행 업무를 추가하세요.") : tr("조회 범위에 상위·하위 업무가 없습니다.")}</p>
           )}
         </section>
         {selection?.kind === "due" && result}

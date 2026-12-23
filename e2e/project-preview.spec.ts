@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { checkLargeProject } from "./large-project";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import JSZip from "jszip";
 
-test("offline ZIP opens six views without network or browser storage", async ({
+test.use({ locale: "ko-KR" });
+
+test("offline ZIP opens seven views without network or browser storage", async ({
   page,
   context,
 }) => {
@@ -33,6 +36,16 @@ test("offline ZIP opens six views without network or browser storage", async ({
     });
     await page.goto(pathToFileURL(path).href);
     await expect(page.locator(".piePlot strong")).toHaveText("10");
+    const find = page.getByRole("button", { name: "메뉴 및 업무 찾기" });
+    await find.focus();
+    await page.keyboard.press("Control+k");
+    const query = page.getByRole("combobox", { name: "메뉴 및 업무 찾기" });
+    await expect(query).toBeFocused();
+    await query.fill("2.3");
+    await query.press("Enter");
+    await expect(page.getByLabel("업무명", { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(find).toBeFocused();
     await page.getByRole("button", { name: /WBS에서 일정 미정/ }).click();
     await expect(page.locator(".wpTable")).toContainText("키보드 탐색 점검");
     const result = page.waitForEvent("download");
@@ -45,7 +58,20 @@ test("offline ZIP opens six views without network or browser storage", async ({
       .filter({ hasText: "키보드 탐색 점검" })
       .click();
     await page.getByLabel("업무명", { exact: true }).fill("오프라인 변경");
-    await page.getByRole("button", { name: "초안 저장", exact: true }).click();
+    await page.getByRole("button", { name: "변경사항 저장", exact: true }).click();
+    const table = page.locator(".wpTable");
+    await table.getByText("오프라인 변경", { exact: false }).first().click();
+    await page.getByLabel("업무명", { exact: true }).fill("두 번째 변경");
+    await page.getByRole("button", { name: "변경사항 저장", exact: true }).click();
+    await page.locator(".wpUndo").click();
+    await expect(table).toContainText("오프라인 변경");
+    await page.locator(".wpUndo").click();
+    await expect(table).toContainText("키보드 탐색 점검");
+    await page.locator(".wpRedo").click();
+    await expect(table).toContainText("오프라인 변경");
+    await table.getByText("오프라인 변경", { exact: false }).first().click();
+    await page.getByRole("button", { name: "변경사항 저장", exact: true }).click();
+    await expect(page.locator(".wpRedo")).toHaveCount(0);
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       for (const name of [
@@ -54,6 +80,7 @@ test("offline ZIP opens six views without network or browser storage", async ({
         "간트차트",
         "캘린더",
         "로드맵",
+        "주간 배정",
         "대시보드",
       ]) {
         await page
@@ -71,12 +98,97 @@ test("offline ZIP opens six views without network or browser storage", async ({
         ).toBe(true);
       }
     }
+    await page.getByRole("button", { name: "주간 배정", exact: true }).click();
+    await page.getByRole("button", { name: "일정 미정 · 1" }).click();
+    await page.locator(".wpWeekTask").getByText("오프라인 변경", { exact: false }).click();
+    const editor = page.getByRole("dialog", { name: "업무 상세" });
+    const month = await page.evaluate(() => {
+      const now = new Date();
+      return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+    });
+    const day = month + "-17";
+    await editor.getByLabel("시작일").fill(day);
+    await editor.getByLabel("종료일").fill(month + "-19");
+    await editor.getByLabel("업무 담당자").selectOption({ label: "소라" });
+    await editor.getByRole("button", { name: "변경사항 저장" }).click();
+    await page.getByLabel("날짜로 이동").fill(day);
+    await page.getByRole("button", { name: "소라 · " + day + " · 2건 · 겹침" }).click();
+    await expect(page.locator(".wpWeekTask")).toHaveCount(2);
+    await page.getByRole("button", { name: "WBS에서 보기 · 2.3 오프라인 변경" }).click();
+    await expect(table.getByRole("button", { name: /오프라인 변경/ })).toBeFocused();
+    // Start a plan after editing a sample task. Neither that edit nor its
+    // ancestors, owners and phases should appear in the new project.
+    await page.getByRole("button", { name: "Switch to English" }).click();
+    await page.getByRole("button", { name: "Find menus and tasks" }).click();
+    const search = page.getByRole("dialog", { name: "Find menus and tasks" });
+    await search.getByRole("combobox").fill("오프라인 변경");
+    await expect(search.getByRole("option")).toHaveCount(1);
+    expect(await search.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Find menus and tasks" })).toBeFocused();
+    await page.getByRole("button", { name: "Filters & tools" }).click();
+    await page.getByRole("button", { name: "Templates" }).click();
+    const picker = page.locator(".templateDialog");
+    await picker.getByRole("button", { name: "Customer implementation" }).click();
+    await picker.getByLabel("Project name").fill("Pilot");
+    await picker.getByLabel("Start date").fill("2027-02-01");
+    await picker.getByRole("button", { name: "Create project" }).click();
+    const chooser = page.getByRole("combobox", { name: "Project", exact: true });
+    await expect(chooser.locator("option:checked")).toHaveText("Pilot");
+    await expect(table.locator(".wpNumber")).toHaveCount(14);
+    await expect(page.getByLabel("Assignee", { exact: true })).not.toContainText("Sora");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const plan = await readFile(await (await download).path(), "utf8");
+    expect(plan.trim().split("\r\n")).toHaveLength(15);
+    expect(plan).toContain("Pilot · Kickoff");
+    expect(plan).not.toContain("오프라인 변경");
+    for (const name of ["Kanban", "Gantt", "Calendar", "Roadmap", "Weekly workload", "Dashboard", "WBS"]) {
+      await page.locator("aside nav").getByRole("button", { name, exact: true }).click();
+      await expect(page.locator(".wpTools strong")).toHaveText("All tasks · 14");
+      await expect(page.locator(".wpContent")).not.toContainText("오프라인 변경");
+      await expect(page.locator(".wpContent")).not.toContainText("Product design");
+      if (name === "Dashboard") {
+        await expect(page.locator(".wpBar")).toHaveCount(3);
+        await expect(page.locator(".piePlot strong")).toHaveText("14");
+        await expect(page.locator(".vizArea .vizPeriod")).toContainText("2027. 02/01");
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
+    }
+    await page.getByRole("button", { name: "Backup and restore" }).click();
+    const backup = page.getByRole("dialog", { name: "Backup and restore" });
+    const json = page.waitForEvent("download");
+    await backup.getByRole("button", { name: "Download JSON backup" }).click();
+    const buffer = await readFile(await (await json).path());
+    await backup.getByLabel("Choose a project backup").setInputFiles({ name: "pilot.json", mimeType: "application/json", buffer });
+    await expect(backup.getByRole("region", { name: "Restore preview" })).toContainText("14 tasks");
+    await expect(page.locator(".wpProject option")).toHaveCount(2);
+    expect(await backup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await backup.getByRole("button", { name: "Restore as new project" }).click();
+    await expect(chooser.locator("option:checked")).toHaveText("Pilot (2)");
+    await page.locator(".wpUndo").click();
+    await expect(chooser.locator("option:checked")).toHaveText("Pilot");
+    await chooser.selectOption("0");
+    await expect(table).toContainText("오프라인 변경");
+    await expect(table).not.toContainText("Pilot · Kickoff");
+    await chooser.selectOption({ label: "Pilot" });
+    await page.getByRole("button", { name: "한국어로 전환" }).click();
+    await expect(table).toContainText("Pilot · Kickoff");
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "예시 초기화" }).click();
     await expect(page.locator(".wpUndo")).toHaveCount(0);
+    await expect(page.locator(".wpProject")).toHaveCount(0);
     await expect(page.locator(".piePlot strong")).toHaveText("10");
     expect(failures).toEqual([]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("offline ZIP pages a 1,000-task backup at phone widths in both languages", async ({ page, context }) => {
+  const archive = await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+  await context.setOffline(true);
+  await page.setContent(await archive.file("Folio.html")!.async("string"));
+  await expect(page.locator(".piePlot strong")).toHaveText("10");
+  await checkLargeProject(page);
 });

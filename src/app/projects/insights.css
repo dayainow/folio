@@ -376,11 +376,11 @@
   .wp .flowName {
     width: 100%;
   }
-  .wp .flowTask small:last-child::before {
+  .wp[lang=ko] .flowTask small:last-child:not([data-done])::before {
     content: "마감 ";
   }
-  .wp .flowTask small:last-child[data-done]::before {
-    content: none;
+  .wp[lang=en] .flowTask small:last-child:not([data-done])::before {
+    content: "Due ";
   }
   .wp .flowHeader h3 {
     font-size: 16px;
@@ -507,6 +507,13 @@
   border-radius: 7px;
   color: var(--muted-foreground);
 }
+.wp .flowMode {
+  margin: 10px 0 0;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.wp[lang=en] .vizGraph[data-dependencies] { --label: 70px; }
 .wp .plotMode [aria-pressed="true"] {
   background: var(--card);
   color: var(--jade);
