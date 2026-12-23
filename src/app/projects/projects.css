@@ -1880,3 +1880,13 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wp .wpViewTitle { gap:4px; }
   .wp .wpViewTitle .wpBackup { width:44px; padding:0; font-size:0; gap:0; justify-content:center; }
 }
+
+/* Leave room for the first row when a phone uses wider fallback fonts. */
+@media (max-width: 480px) {
+  .wp .wpContent:has(.wpWbs) .wpRollup {
+    margin: 6px 0;
+    gap: 2px 8px;
+  }
+  .wp article.wpWbs { padding-block: 6px; }
+  .wp .wpWbs .wpBulk:not(:has(.wpBulkFields)) { padding-block: 0; }
+}
