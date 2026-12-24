@@ -7,10 +7,10 @@ type Props={
   memos?:Memo[]; rows:Task[]; revisions?:Revision[]; en?:boolean; today:string;
   sharedIds?:Record<number,number>; blocked?:string;
   changeMemo:(action:MemoAction)=>Promise<void>; openTask:(task:Task)=>void;
-  close:()=>void; request:(revision:Revision)=>void; create:(memo:Memo)=>boolean;
+  close:()=>void; request:(revision:Revision)=>void; reviewMemo:(memo:Memo,target?:string)=>boolean;
 };
 
-export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,blocked,changeMemo,openTask,close,request,create}:Props){
+export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,blocked,changeMemo,openTask,close,request,reviewMemo}:Props){
   const t=(ko:string,english:string)=>en?english:ko;
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close();},[]);
@@ -62,8 +62,8 @@ export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,block
         </fieldset>}
         {!!notes.length && <fieldset disabled={busy || !!blocked}>
           <strong>{t("미결 메모","Open notes")}</strong>
-          <MemoList inline memos={notes} {...{rows,revisions,en,number,change,open}} create={m=>{
-            if(!create(m))report(t("한 건 초안이 있습니다. 기획 변경에서 먼저 마무리해 주세요.","Finish your single change draft in Revise plan first."));
+          <MemoList inline memos={notes} {...{rows,revisions,en,number,change,open}} reviewMemo={(m,target)=>{
+            if(!reviewMemo(m,target))report(t("한 건 초안이 있습니다. 기획 변경에서 먼저 마무리해 주세요.","Finish your single change draft in Revise plan first."));
           }}/>
         </fieldset>}
       </>}

@@ -13,12 +13,12 @@ export type MemoAction =
 
 type Props = {
   inline?:boolean; memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
-  change:(action:MemoAction)=>Promise<boolean>; create:(memo:Memo)=>void; open:(task:Task)=>void;
+  change:(action:MemoAction)=>Promise<boolean>; reviewMemo:(memo:Memo,target?:string)=>void; open:(task:Task)=>void;
 };
 
 const normalized = (s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
 
-export function MemoList({inline,memos,rows,revisions,en,number,change,create,open}:Props){
+export function MemoList({inline,memos,rows,revisions,en,number,change,reviewMemo,open}:Props){
   const t=(ko:string,english:string)=>en?english:ko;
   const list=useRef<HTMLElement>(null);
   const [archive,showArchive]=useState(false);
@@ -27,6 +27,7 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,create,op
   const [filter,find]=useState("");
   const [limit,more]=useState(6);
   const tasks=new Map(rows.map(task=>[task.id,task]));
+  const parents=new Set(rows.map(task=>task.parent));
   const requests=new Map(revisions.filter(r=>r.memo && r.status==="pending").map(r=>[r.memo!.id,r.id]));
   const active=memos.filter(m=>m.status==="open");
   const matches=memos.filter(m=>{
@@ -34,7 +35,9 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,create,op
     return (m.status!=="open")===archive &&
       normalized([m.text,m.author,task?.title,task?"#"+number(task.id):""].join(" ")).includes(normalized(query));
   }).reverse();
-  const candidates=rows.filter(task=>normalized("#"+number(task.id)+" "+task.title).includes(normalized(filter)));
+  const term=normalized(filter);
+  const candidates=rows.filter(task=>normalized("#"+number(task.id)+" "+task.title).includes(term));
+  if(term.startsWith("#"))candidates.sort((a,b)=>Number("#"+number(b.id)===term)-Number("#"+number(a.id)===term));
   function switchList(done:boolean){
     showArchive(done);search("");choose(undefined);more(6);
   }
@@ -68,12 +71,21 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,create,op
           <button onClick={async()=>{if(await change({...key,action:"reopen"}))switchList(false);}}>{t("미결로 되돌리기","Reopen")}</button>
         </div>:pending?<small>{t("승인 대기","Pending approval")} #{pending}</small>:linking===m.id?<>
           <div className="rpActions">
-            <input type="search" aria-label={t("연결할 업무","Find a task")} placeholder={t("업무명 또는 #번호 검색","Search by title or #ID")} value={filter} onChange={e=>find(e.target.value)}/>
+            <input type="search" aria-label={t("기존 업무 찾기","Find a task")} placeholder={t("업무명 또는 #번호 검색","Search by title or #ID")} value={filter} onChange={e=>find(e.target.value)}/>
             <button onClick={()=>choose(undefined)}>{t("취소","Cancel")}</button>
           </div>
-          <small>{candidates.length?t("업무를 누르면 메모만 연결됩니다.","Choose a task to link the note only."):t("일치하는 업무가 없습니다.","No matching tasks.")}</small>
-          <div className="memoMatches">{candidates.slice(0,30).map(task=>
-            <button className="memoTask" key={task.id} onClick={()=>void link(task)}>{label(task)}</button>)}</div>
+          {!candidates.length && <small>{t("일치하는 업무가 없습니다.","No matching tasks.")}</small>}
+          <div className="memoMatches">{candidates.slice(0,30).map(task=>{
+            const protectedTask=parents.has(task.id) || ["Review","Done"].includes(task.status);
+            return <div className="memoMatch" role="group" key={task.id} aria-label={label(task)}>
+              <span>{label(task)}</span>
+              <div className="rpActions">
+                <button type="button" onClick={()=>void link(task)}>{t("메모만 연결","Link only")}</button>
+                {protectedTask?<small>{t("상위·검토·완료 업무는 연결만 가능","Parent, review and done tasks are link-only")}</small>:
+                  <button type="button" onClick={()=>reviewMemo(m,"#"+number(task.id))}>{t("수정안 작성","Propose edit")}</button>}
+              </div>
+            </div>;
+          })}</div>
           {candidates.length>30 && <small>{t("30건만 표시합니다. 이름이나 번호로 좁혀 보세요.","Showing 30 results. Narrow the search.")}</small>}
         </>:<>
           {exact.length===1 && <button className="memoTask" onClick={()=>void link(exact[0])}>{t("같은 이름의 업무에 연결","Link matching task")} · {label(exact[0])}</button>}
@@ -81,8 +93,8 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,create,op
             <button disabled={!rows.length} onClick={()=>{choose(m.id);find("");
               requestAnimationFrame(()=>{const field=list.current?.querySelector<HTMLInputElement>(".memoItem input");
                 field?.focus();field?.scrollIntoView({block:"center"});});
-            }}>{t("기존 업무에 연결","Link to task")}</button>
-            {!exact.length && <button onClick={()=>create(m)}>{t("새 업무로 검토","Review as new task")}</button>}
+            }}>{t("기존 업무 선택","Choose task")}</button>
+            {!exact.length && <button onClick={()=>reviewMemo(m)}>{t("새 업무로 검토","Review as new task")}</button>}
             <button onClick={()=>void change({...key,action:"close"})}>{t("확인 끝","Mark reviewed")}</button>
           </div>
         </>}
