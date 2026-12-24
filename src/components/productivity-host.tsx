@@ -3,22 +3,24 @@
  */
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { QuickCaptureModal } from '@/components/quick-capture'
+import dynamic from 'next/dynamic'
 import { CommandPalette } from '@/components/command-palette'
 import { ShortcutHelpDialog, ShortcutSettingsPanel } from '@/components/shortcut-settings'
 import type { CommandHandlers } from '@/lib/command-registry'
 import {
   GLOBAL_WHILE_EDITING,
   SHORTCUT_EVENT,
-  SHORTCUTS_CHANGED_EVENT,
   isEditableTarget,
   loadShortcutBindings,
   resolveShortcut,
   type ShortcutDetail,
   type ShortcutId,
 } from '@/lib/shortcuts'
+
+// Register shortcuts with the home screen. Only load the journal editor when requested.
+const QuickCaptureModal = dynamic(() => import('@/components/quick-capture').then(m => m.QuickCaptureModal), { ssr: false })
 
 export type ProductivityHostProps = {
   onNewDoc?: () => void
@@ -46,14 +48,6 @@ export function ProductivityHost({
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [bindingsVersion, setBindingsVersion] = useState(0)
-
-  useEffect(() => {
-    const onChange = () => setBindingsVersion((v) => v + 1)
-    window.addEventListener(SHORTCUTS_CHANGED_EVENT, onChange)
-    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, onChange)
-  }, [])
-
   const run = useCallback(
     (action: ShortcutId) => {
       switch (action) {
@@ -93,12 +87,11 @@ export function ProductivityHost({
     [onNewDoc, onNewTask, onFocusSearch, onOpenJournalTab, router],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // palette/help open: don't steal keys except escape handled inside
       if (paletteOpen || helpOpen || settingsOpen) return
       const bindings = loadShortcutBindings()
-      void bindingsVersion
       const action = resolveShortcut(e, bindings)
       if (!action) return
       if (!GLOBAL_WHILE_EDITING.includes(action) && isEditableTarget(e.target)) return
@@ -126,7 +119,7 @@ export function ProductivityHost({
       window.removeEventListener('folio:open-shortcut-help', onOpenHelp)
       window.removeEventListener('folio:open-shortcut-settings', onOpenSettings)
     }
-  }, [run, paletteOpen, helpOpen, settingsOpen, bindingsVersion])
+  }, [run, paletteOpen, helpOpen, settingsOpen])
 
   const handlers: CommandHandlers = useMemo(
     () => ({
@@ -173,14 +166,14 @@ export function ProductivityHost({
 
   return (
     <>
-      <QuickCaptureModal
-        open={captureOpen}
+      {captureOpen && <QuickCaptureModal
+        open
         onClose={() => setCaptureOpen(false)}
         onSaved={(date) => {
           onJournalSaved?.(date)
         }}
-      />
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} handlers={handlers} />
+      />}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} handlers={handlers} />}
       <ShortcutHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ShortcutSettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>

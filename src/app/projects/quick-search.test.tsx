@@ -10,6 +10,7 @@ vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -299,7 +300,8 @@ it("closes on the backdrop and retains WBS selection and focus", async () => {
 
 it("keeps focus and input when an unsaved edit is not discarded", async () => {
   await start();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const confirm = vi.fn<typeof window.confirm>().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirm);
   shortcut();
   choose("#7");
   const name = screen.getByLabelText("업무명");
@@ -334,7 +336,7 @@ it("protects a nested schedule preview and preserves the unsaved editor after ca
   cancel(preview);
   expect(screen.getByRole("dialog")).toBe(editor);
   expect(end).toHaveValue(rows[5].end);
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.stubGlobal("confirm", vi.fn(() => true));
   cancel(editor);
   expect(trigger()).toHaveFocus();
 });

@@ -9,7 +9,7 @@ Seven views share one project. Try the ten-task sample in English or Korean, the
 | Start here | What you need | Where edits go |
 | --- | --- | --- |
 | [Offline preview](demo/Folio.zip?raw=true) | Unzip and open **Folio.html** in a desktop browser | Temporary. Download a JSON backup before reloading. |
-| [Full app](#run-the-full-app) | Node.js 22 and npm | This browser, across restarts. |
+| [Full app](#run-the-full-app) | Node.js 22.22.2 or later in the 22.x series and npm | This browser, across restarts. |
 | [Team sharing](docs/team-sharing.md#local-two-browser-trial) | A configured server and individual keys | Publish a version when the team is ready. |
 
 **First task** · On the dashboard, select **Find unscheduled tasks in WBS**. Open **#7 Check keyboard navigation**, set the dates to the 17th–19th of this month, and save. Choose **See the new dates in Gantt** to spot the overlap. On phones, swipe the view bar and open **Filters & tools** for import, export and baseline controls.
@@ -129,7 +129,7 @@ Open [the local demo](http://127.0.0.1:3458). Docker pulls a Python image on fir
 
 ## Run the full app
 
-Install [Node.js 22](https://nodejs.org/en/download) with npm. On this GitHub branch, choose **Code → Download ZIP**, extract the source archive and open a terminal in the folder containing `package.json`. The smaller **Folio.zip** above contains only the offline preview.
+Install [Node.js 22.22.2+](https://nodejs.org/en/download) with npm. On this GitHub branch, choose **Code → Download ZIP**, extract the source archive and open a terminal in the folder containing `package.json`. The smaller **Folio.zip** above contains only the offline preview.
 
 ```bash
 npm ci

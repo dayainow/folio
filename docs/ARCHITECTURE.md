@@ -53,7 +53,7 @@ src/
   mcp/                 # MCP 서버
 docs/                  # 사용자·운영·마이그레이션·테스트
 scripts/               # QA · 번들 · MCP
-vitest.config.ts       # 단위 테스트
+vitest.config.mts       # 단위 테스트
 ```
 
 ## 데이터 흐름

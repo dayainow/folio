@@ -3,7 +3,7 @@
 /**
  * P64 — 커맨드 팔레트 (Cmd/Ctrl+K)
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Command, CornerDownLeft, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -19,19 +19,16 @@ import {
 } from '@/lib/command-registry'
 
 export function CommandPalette({
-  open,
   onClose,
   handlers,
 }: {
-  open: boolean
   onClose: () => void
   handlers: CommandHandlers
 }) {
   const titleId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const [recentIds, setRecentIds] = useState<string[]>([])
+  const [recentIds] = useState(loadRecentCommandIds)
 
   const all = useMemo(() => buildCommands(handlers), [handlers])
 
@@ -45,17 +42,6 @@ export function CommandPalette({
     return [...recent, ...rest]
   }, [all, query, recentIds])
 
-  useEffect(() => {
-    if (!open) return
-    const t = window.setTimeout(() => {
-      setQuery('')
-      setActive(0)
-      setRecentIds(loadRecentCommandIds())
-      inputRef.current?.focus()
-    }, 0)
-    return () => window.clearTimeout(t)
-  }, [open])
-
   const run = useCallback(
     (cmd: CommandDef) => {
       pushRecentCommand(cmd.id)
@@ -67,7 +53,6 @@ export function CommandPalette({
   )
 
   useEffect(() => {
-    if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -76,9 +61,7 @@ export function CommandPalette({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  if (!open) return null
+  }, [onClose])
 
   return (
     <div
@@ -92,7 +75,7 @@ export function CommandPalette({
         <div className="flex items-center gap-2 border-b px-3 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <Input
-            ref={inputRef}
+            autoFocus
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)

@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "coverage/**",
+    "storybook-static/**",
     "playwright-report/**",
     "test-results/**",
     // PWA / Workbox build outputs

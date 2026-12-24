@@ -16,6 +16,27 @@ test.describe('Folio a11y smoke (P55)', () => {
     await page.goto('/')
     await expect(page.getByRole('button', { name: /통합 검색 열기|Open search/i })).toBeVisible()
     await page.keyboard.press('ControlOrMeta+K')
+    const input = page.getByRole('dialog').getByPlaceholder(/명령 검색/)
+    await page.keyboard.type('doc')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('doc')
+    await page.keyboard.press('Escape')
+    await expect(input).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+K')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('')
+  })
+
+  test('home honors the saved command shortcut on the first press', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('welcome_seen', '1')
+      localStorage.setItem('folio_shortcut_bindings_v1', JSON.stringify({
+        'command-palette': { mod: true, key: 'j' },
+      }))
+    })
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: /통합 검색 열기|Open search/i })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+J')
     await expect(page.getByRole('dialog').getByPlaceholder(/명령 검색/)).toBeFocused()
   })
 
