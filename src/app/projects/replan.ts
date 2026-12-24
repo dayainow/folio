@@ -4,7 +4,7 @@ export type Line = {
   target:string; title:string; owner:string; start:string; end:string;
   estimate:string; output:string; hold:boolean; selected:boolean;
 };
-export type Plan = {deadline:string; people:number; reason:string; source:string; lines:Line[]};
+export type Plan = {memo?:{id:number; version:number}; deadline:string; people:number; reason:string; source:string; lines:Line[]};
 export type Revision = Plan & {id:number; token:string; author:string; status:"pending"|"approved"|"rejected"; at:string; reviewer?:string; reply?:string};
 export type Link = {from:number; to:number};
 export type Change = {prior?:Task; next:Task; output:string; hold:boolean};

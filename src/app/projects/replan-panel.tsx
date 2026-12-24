@@ -1,12 +1,15 @@
+import {captureTargets, compareTargets, draftKey, readPlanDraft, taskIndex, writePlanDraft, type PlanDraft} from "./plan-draft";
+import {MemoList,type Memo,type MemoAction} from "./change-memos";
 import {PlanTutorial} from "./plan-tutorial";
-import { useEffect, useRef, useState } from "react";
-import { hours, type Task } from "./model";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { hours, statuses, type Task } from "./model";
 import { blank, impact, parseLines, review, scheduleNew, type Plan, type Revision, type Line, type Change, type Link } from "./replan";
 import "./replan.css";
 
 type Props = {
-  rows:Task[]; links:Link[]; today:string; en?:boolean; token:string; owners?:string[];
+  draftScope:string; rows:Task[]; links:Link[]; today:string; en?:boolean; token:string; owners?:string[];
   sharedIds?:Record<number,number>; team?:boolean; admin?:boolean; blocked?:string; revisions?:Revision[];
+  memos?:Memo[]; changeMemo:(action:MemoAction)=>Promise<void>; openTask:(task:Task)=>void; preview?:boolean;
   save:(plan:Plan,changes:Change[],token:string,decision?:{id:number;reject:boolean;reply:string})=>Promise<void>;
   importSheet?:(file:File)=>Promise<string>;
 };
@@ -17,45 +20,92 @@ function Optional({fold,title,children}:{fold:boolean;title:string;children:impo
   return fold?<details className="rpOptional"><summary>{title}</summary>{children}</details>:<>{children}</>;
 }
 
+type View={bulk:boolean; record?:Revision; reset?:boolean};
+
 export function ReplanButton(props:Props) {
-  const [open,setOpen]=useState(false);
+  const [view,switchTo]=useState<View>();
+  function begin(){
+    const one=readPlanDraft(draftKey(props.draftScope,false));
+    const table=readPlanDraft(draftKey(props.draftScope,true));
+    switchTo({bulk:!!table && (!one || table.at>one.at)});
+    setMessage("");
+  }
   const [message,setMessage]=useState("");
   const count=props.revisions?.filter(r=>r.status==="pending").length;
+  const openNotes=props.memos?.filter(m=>m.status==="open").length;
   return <>
-    <button type="button" className="rpTrigger" onClick={()=>{setOpen(true);setMessage("");}}>
-      {props.en?"Revise plan":"기획 변경"}{count?" · "+count:""}
+    <button type="button" className="rpTrigger" onClick={begin}>
+      {props.en?"Revise plan":"기획 변경"}{count?" · 승인 "+count:""}{openNotes?" · "+(props.en?"Notes ":"메모 ")+openNotes:""}
     </button>
     {message && <span role="status" className="rpNotice">{message}</span>}
-    {open && <Panel {...props} close={msg=>{setMessage(msg);setOpen(false);}}/>}
+    {view && <Panel {...props} key={JSON.stringify([props.draftScope,view.bulk,view.record?.id,view.reset])}
+      view={view} switchTo={switchTo} close={msg=>{setMessage(msg);switchTo(undefined);}}/>}
   </>;
 }
 
-function Panel({rows,sharedIds,links,today,en,owners,token,team,admin,blocked,revisions=[],save,importSheet,close}:Props & {close:(msg:string)=>void}) {
+function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,token,team,admin,blocked,revisions=[],memos=[],changeMemo,openTask,preview,save,importSheet,close}:Props & {view:View;switchTo:(next:View)=>void;close:(msg:string)=>void}) {
   const t=(ko:string,english:string)=>en?english:ko;
+  const input=useRef<HTMLInputElement>(null);
   const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close();},[]);
-  const [base,setBase]=useState(token);
-  const [lines,setLines]=useState<Line[]>([]);
-  const [bulk,setBulk]=useState(false);
-  const [target,targetTask]=useState("+");
-  const [note,setNote]=useState("");
+  useEffect(()=>{const el=ref.current!;el.showModal();if(window.innerWidth>620)input.current?.focus();return ()=>el.close();},[]);
+  const {bulk,record}=view;
+  const storageKey=draftKey(draftScope,bulk);
+  const [restored]=useState(()=>record?undefined:readPlanDraft(storageKey));
+  const [base,setBase]=useState(record?.token??restored?.base??token);
+  const [lines,setLines]=useState<Line[]>(record?.lines??restored?.lines??[]);
+  const [target,targetTask]=useState(restored?.target??"+");
+  const [note,setNote]=useState(restored?.note??"");
+  const [fromMemo,setFromMemo]=useState<PlanDraft["memo"]>(restored?.memo);
+  const [feedback,notice]=useState("");
   const direct=t("직접 입력","Manual entry");
-  const [source,setSource]=useState("");
-  const [reason,setReason]=useState("");
-  const [text,write]=useState("");
+  const [source,setSource]=useState(record?.source??restored?.source??"");
+  const [reason,setReason]=useState(record?.reason??restored?.reason??"");
+  const [text,write]=useState(restored?.text??"");
   const [error,report]=useState("");
   const [busy,wait]=useState(false);
   const [confirm,ask]=useState(false);
-  const [record,select]=useState<Revision>();
+  const [discard,setDiscard]=useState(false);
+  const [temporary,setTemporary]=useState(false);
   const [reply,comment]=useState("");
-  const [people,staff]=useState(Math.max(1,owners?.length ?? new Set(rows.map(r=>r.owner).filter(Boolean)).size));
-  const [deadline,due]=useState(rows.reduce((end,r)=>end>r.end?end:r.end,today));
+  const [defaults]=useState(()=>({
+    people:Math.max(1,owners?.length ?? new Set(rows.map(r=>r.owner).filter(Boolean)).size),
+    deadline:rows.reduce((end,r)=>end>r.end?end:r.end,today)
+  }));
+  const [people,staff]=useState(record?.people??restored?.people??defaults.people);
+  const [deadline,due]=useState(record?.deadline??restored?.deadline??defaults.deadline);
+  const current=useMemo(()=>taskIndex(rows,sharedIds),[rows,sharedIds]);
+  const [baseline,setBaseline]=useState(()=>{
+    const start=new Map(current);
+    for(const [key,value] of restored?.before??[])start.set(key,value);
+    return start;
+  });
+  const beforeTargets=useMemo(()=>captureTargets([target,...lines.map(l=>l.target)],baseline),[target,lines,baseline]);
+  const differences=compareTargets(beforeTargets,current);
+  const missingTarget=differences.some(({old,now})=>!now || old.id!==now.id);
+  const hasDraft=!record && !!(lines.length || note.trim() || target!=="+" ||
+    (bulk && (source.trim() || reason.trim() || text.trim() || people!==defaults.people || deadline!==defaults.deadline)));
+  const outdatedMemo=!!fromMemo && (!memos.some(m=>m.id===fromMemo.id && m.version===fromMemo.version && m.status==="open") ||
+    revisions.some(r=>r.memo?.id===fromMemo.id && r.status==="pending"));
+  // Review decisions and final confirmation never become part of a personal draft.
+  useLayoutEffect(()=>{
+    if(record)return;
+    const stored=writePlanDraft(storageKey,hasDraft?{
+      base,lines,target,note,memo:fromMemo,source,reason,text,people,deadline,before:beforeTargets
+    }:null);
+    if(temporary===stored)queueMicrotask(()=>setTemporary(!stored));
+  },[record,storageKey,hasDraft,base,lines,target,note,fromMemo,source,reason,text,people,deadline,beforeTargets,temporary]);
+  function reset(){
+    writePlanDraft(storageKey,null);
+    switchTo({bulk,reset:!view.reset});
+  }
   const reviewed=review(rows,lines,!!en,owners,sharedIds);
   const picked=reviewed.filter((r,i)=>lines[i].selected && !r.same && !r.error);
   const invalid=reviewed.some((r,i)=>lines[i].selected && !!r.error);
-  const stale=base!==token;
+  // Unrelated updates are already included in the live impact preview.
+  // Once the user reviews, pin that version until the last click.
+  const stale=((!!record || confirm) && base!==token) || differences.length>0;
   const pending=record?.status==="pending" && revisions.some(r=>r.id===record.id && r.status==="pending");
-  const canApply=(!record || (pending && admin)) && !stale && !blocked && picked.length>0 && !invalid &&
+  const canApply=(!record || (pending && admin)) && !stale && !outdatedMemo && !blocked && picked.length>0 && !invalid &&
     !!reason.trim() && !!source.trim() && !!deadline && deadline>=today && Number.isInteger(people) && people>0 && people<=999;
   const before=impact(rows,[],links,today,deadline,people);
   const after=impact(rows,picked,links,today,deadline,people);
@@ -104,8 +154,16 @@ function Panel({rows,sharedIds,links,today,en,owners,token,team,admin,blocked,re
     if (busy || (reject ? !pending || !admin || !reply.trim() : !canApply || !confirm)) return;
     wait(true);report("");
     try {
-      const plan={deadline,people,source:source.trim(),reason:reason.trim(),lines:lines.filter((r,i)=>r.selected && !reviewed[i].same)};
+      const plan={...(fromMemo && {memo:{id:fromMemo.id,version:fromMemo.version}}),deadline,people,source:source.trim(),reason:reason.trim(),lines:lines.filter((r,i)=>r.selected && !reviewed[i].same)};
       await save(plan,picked,base,record?{id:record.id,reject,reply:reply.trim()}:undefined);
+      if(!record){
+        // Processing a saved memo must not discard a separate line still in the input.
+        const unsent=bulk?text.trim():fromMemo && note.trim();
+        writePlanDraft(storageKey,unsent?{
+          base:token,target:"+",lines:[],before:[],people,deadline,
+          source:bulk?source:"",reason:bulk?reason:"",text, note
+        }:null);
+      }
       close(reject?"변경안을 반려했습니다.":team && !admin?"관리자에게 승인을 요청했습니다.":t(picked.length+"건 반영 완료",picked.length+" changes applied"));
     } catch(e) {report((e as Error).message);wait(false);}
   }
@@ -116,56 +174,108 @@ function Panel({rows,sharedIds,links,today,en,owners,token,team,admin,blocked,re
   const format=t("대상 | 업무명 | 담당자 | 시작일 | 종료일 | 시간 | 산출물 | 조치","Target | Title | Owner | Start | End | Hours | Deliverable | Action");
   const single=!bulk && !record;
   const quick=single && !lines.length;
-  function addNote(){
-    const memo=note.trim();
+  function addNote(saved?:Memo){
+    const memo=saved?.text??note.trim();
     if(!memo || busy || !quick)return;
-    setSource(direct);
-    setReason(memo);
-    setLines([{...blank(),target,title:target==="+"?memo:""}]);
-    setNote("");report("");
+    const dest=saved?"+":target;
+    setFromMemo(saved?{id:saved.id,version:saved.version}:undefined);
+    setSource(saved?t("변경 메모","Change note")+" #"+saved.id:direct);
+    setReason(memo);targetTask(dest);
+    setLines([{...blank(),target:dest,title:dest==="+"?memo:""}]);
+    if(!saved)setNote("");
+    notice("");report("");
+    ref.current?.querySelector(".rpBody")?.scrollTo(0,0);
+  }
+  async function updateMemo(action:MemoAction){
+    if(busy || blocked)return false;
+    wait(true);report("");notice("");
+    try {
+      await changeMemo(action);
+      if(action.action==="add"){
+        setNote("");
+        requestAnimationFrame(()=>input.current?.focus());
+      }
+      notice({
+        add:t("미결 메모로 저장했습니다.","Saved as an open note."),
+        link:t("기존 업무에 연결했습니다. 업무 내용은 그대로입니다.","Linked. The task is unchanged."),
+        close:t("처리한 메모로 옮겼습니다.","Moved to handled notes."),
+        reopen:t("미결 메모로 되돌렸습니다.","Reopened.")
+      }[action.action]);
+      return true;
+    }catch(e){report((e as Error).message);return false;}
+    finally{wait(false);}
   }
   const briefing=t("사유와 요청 출처를 남기고 반영할 업무만 선택하세요. 생략한 업무와 빈 필드는 유지합니다.","Record the source and reason, then choose changes. Omitted tasks and blank fields stay intact.");
   const summary=(c:Task)=>[c.title,c.owner||t("미배정","Unassigned"),[c.start,c.end].filter(Boolean).join(" – ")||t("일정 미정","No dates"),c.effort?duration(hours(c.effort)):t("공수 미정","Hours unknown")].join(" · ");
   return <dialog ref={ref} className="rp" aria-labelledby="rpTitle" onCancel={e=>{if(e.target!==e.currentTarget)return;e.preventDefault();if(!busy)close("");}}>
     <header className="rpHead"><strong id="rpTitle">{t("기획 변경","Revise plan")}</strong><button type="button" disabled={busy} onClick={()=>close("")}>{t("닫기","Close")}</button></header>
     <div className="rpBody">
-      {revisions.length>0 && <label>변경 요청과 이력<select disabled={busy} value={record?.id??""} onChange={e=>{
+      {revisions.length>0 && <label className="memoSelect">변경 요청과 이력<select disabled={busy} value={record?.id??""} onChange={e=>{
         const r=revisions.find(item=>item.id===Number(e.target.value));
-        due(r?.deadline??rows.reduce((end,v)=>end>v.end?end:v.end,today));staff(r?.people??Math.max(1,owners?.length??1));
-        select(r);setLines(r?.lines??[]);setBase(r?.token??token);setSource(r?.source??"");setReason(r?.reason??"");comment("");ask(false);report("");write("");
+        switchTo({bulk,record:r});
       }}><option value="">새 변경안</option>{[...revisions].reverse().map(r=><option key={r.id} value={r.id}>#{r.id} · {{pending:"승인 대기",approved:"반영",rejected:"반려"}[r.status]} · {r.author} · {r.source}</option>)}</select></label>}
       {record && <p>{record.author} · {record.at.slice(0,10)} {record.reviewer && " · 처리 "+record.reviewer+" "+(record.reply||"")}</p>}
       {record && !pending ? <section><b>{source} · {reason} · 목표 {deadline} · {people}명</b>{record.lines.map((r,i)=><p key={i}>{[r.target,r.title,r.owner,r.start,r.end,r.estimate,r.output,r.hold?"보류":""].filter(Boolean).join(" · ")}</p>)}</section> : <>
-      {!record && !confirm && !lines.length && <>
+      {!record && !confirm && <>
         <div className="rpActions rpTabs">
-          <button type="button" aria-pressed={!bulk} disabled={busy} onClick={()=>{setBulk(false);report("");}}>{t("한 건","One change")}</button>
-          <button type="button" aria-pressed={bulk} disabled={busy} onClick={()=>{setBulk(true);report("");}}>{t("여러 건 · 표와 파일","Table and files")}</button>
+          <button type="button" aria-pressed={!bulk} disabled={busy} onClick={()=>bulk && switchTo({bulk:false})}>{t("한 건","One change")}</button>
+          <button type="button" aria-pressed={bulk} disabled={busy} onClick={()=>!bulk && switchTo({bulk:true})}>{t("여러 건 · 표와 파일","Table and files")}</button>
           <PlanTutorial en={en} team={team} admin={admin}/>
         </div>
-        <details className="rpGuide">
-          <summary>{t("어떻게 쓰나요?","Quick guide")}</summary>
-          <ol>
-            <li>{t("새 일이 생기면 업무명을 한 줄로 적으세요. 메신저나 전화로 받은 요청도 됩니다.","For new work, enter a short task title. A message or call is enough.")}</li>
-            <li>{t("기존 일을 바꾸려면 대상을 선택하고 이유를 적은 뒤 달라진 값만 입력하세요. 빈칸은 그대로 유지됩니다.","For existing work, choose a task and enter the reason. Edit only changed fields. Blanks retain their values.")}</li>
-            <li>{t("진행률만 바뀌면 WBS에서 바로 수정하세요. 결정 전에는 보류로 바꾸지 마세요. 보류하면 공수 합계에서 빠집니다.","Update progress directly in WBS. Hold excludes work from totals. Wait for a decision before using it.")}</li>
-            <li>{team?(admin?"최종 검토 후 승인하면 팀에 반영됩니다.":"승인 요청 후 관리자가 승인하면 팀에 반영됩니다."):t("최종 검토 후 내 초안에 반영합니다. 팀 공유는 별도입니다.","Apply to your draft after review. Sharing is separate.")}</li>
-          </ol>
-          <small>{t("닫으면 입력 중인 내용은 사라집니다. 바뀐 일이 없으면 작성할 필요가 없습니다.","Unsaved entries are lost on close. No changes? No entry needed.")}</small>
-        </details>
       </>}
+      {hasDraft && <div className="rpDraft">
+        {discard?<><span>{t("작성 중인 변경안을 지울까요?","Discard this draft?")}</span>
+          <button type="button" onClick={()=>setDiscard(false)}>{t("취소","Cancel")}</button>
+          <button type="button" disabled={busy} onClick={reset}>{t("지우기","Discard")}</button></>:
+          <><span role="status">{temporary?t("저장 공간을 사용할 수 없어 새로고침하면 사라집니다.","Storage unavailable. Reloading will lose this draft."):
+            restored?t("작성하던 변경안을 불러왔습니다.","Draft restored."):preview?t("이 화면에서만 임시 저장","Saved on this page only"):t("이 탭에 임시 저장됨","Saved in this tab")}</span>
+          <button type="button" disabled={busy} onClick={()=>setDiscard(true)}>{t("초안 지우기","Clear draft")}</button></>}
+      </div>}
+      {!record && !quick && (!deadline || deadline<today) && <p role="alert">{t("목표 납기를 오늘 이후로 다시 선택하세요.","Select today or later as the target date.")}</p>}
+      {outdatedMemo && <p role="alert">{t("다른 사람이 이 메모를 처리했습니다. 다시 입력을 눌러 메모를 확인하세요.","This note has changed. Return to entry to check its status.")}</p>}
+      {stale && <section className="rpRecheck" role="alert">
+        <strong>{t("업무가 바뀌었습니다. 최신 내용을 확인하세요.","The plan changed. Review the latest values.")}</strong>
+        {differences.map(({key,old,now,fields:changed})=><div key={key}>
+          <b>#{number(old.id)} · {old.title}</b>
+          {!now || now.id!==old.id?<p>{t("원래 업무를 찾을 수 없습니다. 대상을 다시 선택하세요.","Original task unavailable. Check the target.")}</p>:
+            changed.length?changed.map(field=>{
+              const labels={title:t("업무명","Title"),owner:t("담당자","Owner"),start:t("시작일","Start"),end:t("종료일","End"),
+                effort:t("시간","Hours"),progress:t("진행률","Progress"),status:t("상태","Status")};
+              const value=(v:string|number)=>field==="effort" && v?hours(String(v))+"h":field==="progress"?v+"%":field==="status" && !en?statuses[String(v)]??v:v||"—";
+              const line=lines.find(l=>l.target.trim()===key);
+              const mine=!line?"":field==="effort"?line.estimate && line.estimate+"h":
+                field==="progress" || field==="status"?"":line[field];
+              return <p key={field}>{labels[field]} · {value(old[field])} → {value(now[field])}
+                {mine && <b> · {t("내 입력","My edit")} {mine}</b>}</p>;
+            }):<p>{t("업무 상세가 수정됐습니다.","Task details changed.")}</p>}
+        </div>)}
+        {!record && !missingTarget && <button disabled={busy} onClick={()=>{ask(false);setBase(token);setBaseline(current);report("");}}>
+          {t("입력 유지하고 다시 검토","Keep my edits and review")}</button>}
+      </section>}
       {quick ? <fieldset className="rpQuick" disabled={busy}>
-        <label>{t("무엇을 바꾸나요?","What is changing?")}
-          <select value={target} onChange={e=>targetTask(e.target.value)}>
+        <label className="memoSelect">{t("무엇을 바꾸나요?","What is changing?")}
+          <select value={target} onChange={e=>{targetTask(e.target.value);notice("");report("");}}>
+            {missingTarget && <option disabled value={target}>{t("업무를 다시 선택하세요.","Select a task again.")}</option>}
             <option value="+">{t("새 업무 추가","Add a task")}</option>
-            {rows.map(r=><option key={r.id} value={"#"+number(r.id)}>{r.title} · #{number(r.id)}</option>)}
+            {rows.filter(r=>!missingTarget || target!=="#"+number(r.id)).map(r=><option key={r.id} value={"#"+number(r.id)}>{r.title} · #{number(r.id)}</option>)}
           </select>
         </label>
-        <label>{target==="+"?t("새 업무 이름","New task title"):t("변경 이유","Reason for change")}
-          <input value={note} maxLength={120} placeholder={target==="+"?t("예) 모바일 로그인 검수","e.g. Test mobile sign-in"):t("예) 고객 요청으로 검수 기간 연장","e.g. Client requested more testing time")}
-            onChange={e=>setNote(e.target.value)} onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing){e.preventDefault();addNote();}}}/>
+        <label>{target==="+"?t("새 업무 이름 또는 변경 메모","New task title or note"):t("변경 이유","Reason for change")}
+          <input ref={input} value={note} maxLength={120} placeholder={target==="+"?t("예) 모바일 로그인 검수","e.g. Test mobile sign-in"):t("예) 고객 요청으로 검수 기간 연장","e.g. Client requested more testing time")}
+            onChange={e=>{setNote(e.target.value);notice("");report("");}} onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing){e.preventDefault();addNote();}}}/>
         </label>
-        <small>{target==="+"?t("입력한 한 줄로 변경 사유도 채웁니다. 다음 화면에서 고칠 수 있습니다.","We’ll also use this line as the reason. You can edit it before saving."):t("다음 화면에서 바뀐 날짜·시간·담당자만 고치세요.","Edit only the fields that changed on the next screen.")}</small>
-        <div className="rpActions"><button type="button" className="wpPrimary" disabled={!note.trim()} onClick={addNote}>{t("다음","Next")}</button></div>
+        <small>{target==="+"?t("미정이면 메모로, 확정되면 다음으로.","Undecided? Save a note. Ready? Choose Next."):t("다음 화면에서 바뀐 날짜·시간·담당자만 고치세요.","Edit only the fields that changed on the next screen.")}</small>
+        <div className="rpActions memoEntry">
+          {target==="+" && <>
+            <small>{team?"팀 메모":preview?t("이 탭에서만","This tab only"):t("이 브라우저에만","This browser only")}</small>
+            <button type="button" disabled={!note.trim() || !!blocked} onClick={()=>void updateMemo({action:"add",text:note.trim()})}>{t("메모로 저장","Save as note")}</button>
+          </>}
+          <button type="button" className="wpPrimary" disabled={!note.trim() || missingTarget} onClick={()=>addNote()}>{t("다음","Next")}</button>
+        </div>
+        {feedback && <p className="memoNotice" role="status">{feedback}</p>}
+        {error && <p role="alert">{error}</p>}
+        {!!memos.length && <MemoList key={memos.length} {...{memos,rows,revisions,en,number}} change={updateMemo} create={addNote}
+          open={task=>{close("");openTask(task);}}/>}
       </fieldset> : <>
       {single ? <p>{confirm?t("반영할 내용을 마지막으로 확인하세요.","Check the changes before applying."):target==="+"?t("바로 검토하거나 필요한 정보만 추가하세요.","Review now or add optional details."):t("바뀐 값만 입력하세요. 빈칸은 기존 값을 유지합니다.","Only fill changes. Blank fields retain their values.")}</p>:<p>{briefing}</p>}
       <fieldset disabled={busy || confirm || !!record}>
@@ -202,7 +312,7 @@ function Panel({rows,sharedIds,links,today,en,owners,token,team,admin,blocked,re
           <div className="rpActions">{(!single || !line.selected) && <label><input type="checkbox" checked={line.selected} onChange={e=>patch(i,{selected:e.target.checked})}/>{i+1} · {same?t("유지","Keep"):line.hold?t("보류","Hold"):prior?t("수정","Edit"):t("신규","New")}</label>}
           {bulk && !record && !confirm && <label>{t("대상","Target")}<input list="rpTasks" value={line.target} onChange={e=>patch(i,{target:e.target.value})}/></label>}
           {(bulk || !!prior) && !record && !confirm && <label><input type="checkbox" checked={line.hold} onChange={e=>patch(i,{hold:e.target.checked})}/>{t("보류로 전환","Put on hold")}</label>}
-          {!record && !confirm && <button onClick={()=>{if(!bulk){setNote(line.target==="+"?line.title:reason);targetTask(line.target);}setLines(lines.filter((_,k)=>i!==k));report("");}}>{bulk?t("행 빼기","Remove row"):t("다시 입력","Back to entry")}</button>}</div>
+          {!record && !confirm && <button onClick={()=>{if(!bulk){if(!fromMemo)setNote(line.target==="+"?line.title:reason);setFromMemo(undefined);targetTask(line.target);}setLines(lines.filter((_,k)=>i!==k));report("");}}>{bulk?t("행 빼기","Remove row"):t("다시 입력","Back to entry")}</button>}</div>
           {prior && <small>{t("기존","Before")} · #{number(prior.id)} {summary(prior)} · {prior.progress}%</small>}
           {!confirm && !record && <Optional fold={single && !prior} title={t("업무명·담당자·일정 등 편집","Edit title, owner, dates and more")}><div className="rpFields">{fields.map(([k,label])=><label key={k}>{label}<input list={k==="owner"?"rpOwners":undefined} value={line[k]} placeholder={prior && k!=="output" ? k==="estimate"?String(hours(prior.effort)):prior[k]:""} onChange={e=>patch(i,{[k]:e.target.value})}/></label>)}</div></Optional>}
           {issue ? <strong className="rpIssue">{issue}</strong> : <b>{t("반영안","After")} · {summary(next)} {line.hold && t(" · 보류"," · Hold")} {line.output && " · "+line.output}</b>}
@@ -233,16 +343,27 @@ function Panel({rows,sharedIds,links,today,en,owners,token,team,admin,blocked,re
       {!bulk && !record && !confirm && lines.length>0 && reviewed[0]?.same && <p role="status">{t("아직 달라진 값이 없습니다. 위의 업무에서 바뀐 값만 입력하세요.","No fields changed yet. Update a field above to continue.")}</p>}
       {single && !quick && (!source.trim() || !reason.trim()) && <p role="alert">{t("출처와 사유를 펼쳐 빈 항목을 채우세요.","Expand Source and reason and complete both fields.")}</p>}
       {blocked && <p role="alert">{blocked}</p>}
-      {stale && <p role="alert">{t("팀 업무가 바뀌었습니다. 최신 내용에 맞춰 다시 검토하세요.","The team plan changed. Review against the latest copy.")} {!record && <button disabled={busy} onClick={()=>{ask(false);setBase(token);setLines(lines.map(line=>({...line,selected:false})));report("");}}>{t("최신본과 다시 대조","Compare again")}</button>}</p>}
       {record && admin && <label>검토 의견<input disabled={busy} value={reply} maxLength={200} onChange={e=>comment(e.target.value)}/></label>}
       </>}
-      {error && <p role="alert">{error}</p>}
+      {!record && !confirm && !lines.length &&
+        <details className="rpGuide">
+          <summary>{t("어떻게 쓰나요?","Quick guide")}</summary>
+          <ol>
+            <li>{t("아직 미정이면 메모로 저장하세요. 결정되면 새 업무로 검토하거나 기존 업무에 연결할 수 있습니다.","Save undecided requests as notes. Later, review as a new task or link to an existing one.")}</li>
+            <li>{t("새 일이 생기면 업무명을 한 줄로 적으세요. 메신저나 전화로 받은 요청도 됩니다.","For new work, enter a short task title. A message or call is enough.")}</li>
+            <li>{t("기존 일을 바꾸려면 대상을 선택하고 이유를 적은 뒤 달라진 값만 입력하세요. 빈칸은 그대로 유지됩니다.","For existing work, choose a task and enter the reason. Edit only changed fields. Blanks retain their values.")}</li>
+            <li>{t("진행률만 바뀌면 WBS에서 바로 수정하세요. 결정 전에는 보류로 바꾸지 마세요. 보류하면 공수 합계에서 빠집니다.","Update progress directly in WBS. Hold excludes work from totals. Wait for a decision before using it.")}</li>
+            <li>{team?(admin?"최종 검토 후 승인하면 팀에 반영됩니다.":"승인 요청 후 관리자가 승인하면 팀에 반영됩니다."):t("최종 검토 후 내 초안에 반영합니다. 팀 공유는 별도입니다.","Apply to your draft after review. Sharing is separate.")}</li>
+          </ol>
+          <small>{t("기획 변경 창을 닫아도 이 탭에서 이어 쓸 수 있습니다. 바뀐 일이 없으면 작성할 필요가 없습니다.","Close and reopen in this tab to resume. No changes? No entry needed.")}</small>
+        </details>}
+      {!quick && error && <p role="alert">{error}</p>}
     </div>
     {!quick && (!record || (pending && admin)) && <footer className="rpActions">
       <strong>{picked.length}{t("건 선택"," selected")}</strong>
       {record && <button disabled={busy || !reply.trim()} onClick={()=>void submit(true)}>반려</button>}
       {confirm && <button disabled={busy} onClick={()=>ask(false)}>{t("수정으로 돌아가기","Back")}</button>}
-      <button className="wpPrimary" disabled={busy || !canApply} onClick={()=>{if(confirm)void submit();else{ask(true);ref.current?.querySelector(".rpBody")?.scrollTo(0,0);}}}>
+      <button className="wpPrimary" disabled={busy || !canApply} onClick={()=>{if(confirm)void submit();else{setBase(token);ask(true);ref.current?.querySelector(".rpBody")?.scrollTo(0,0);}}}>
         {confirm ? team ? admin?"승인하고 팀에 반영":"승인 요청" : t("선택한 변경을 초안에 반영","Apply to local draft") : t("최종 검토","Review changes")}
       </button>
     </footer>}

@@ -1,0 +1,29 @@
+import type {Memo, MemoAction} from "./change-memos";
+import {record, timestamp, validId} from "./project-integrity";
+
+export function validMemos(value:unknown):value is Memo[]{
+  return Array.isArray(value) && value.every((m,i)=>record(m) && m.id===i+1 &&
+    validId(m.version) && m.version>0 && timestamp(m.at) &&
+    typeof m.text==="string" && m.text.trim().length>0 && m.text.length<=120 &&
+    (m.status==="linked"?validId(m.taskId):(m.status==="closed" || m.status==="open") && m.taskId===undefined));
+}
+
+export function editMemos(items:Memo[],action:MemoAction,en:boolean):Memo[]{
+  const same=(s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
+  const duplicate=(text:string)=>items.some(m=>m.status==="open" && same(m.text)===same(text));
+  const repeated=en?"This note is already open.":"같은 메모가 이미 미결 목록에 있습니다.";
+  const invalid=en?"Check the note and try again.":"메모를 다시 확인하세요.";
+  if(action.action==="add"){
+    const text=action.text.trim();
+    if(!text || text.length>120 || /[\r\n]/.test(text))throw Error(invalid);
+    if(duplicate(text))throw Error(repeated);
+    return [...items,{id:items.length+1,text,status:"open",version:1,at:new Date().toISOString()}];
+  }
+  const m=items.find(item=>item.id===action.id);
+  if(!m || m.version!==action.version || (m.status==="open")===(action.action==="reopen"))throw Error(invalid);
+  if(action.action==="reopen" && duplicate(m.text))throw Error(repeated);
+  const next:Memo={...m,version:m.version+1,status:action.action==="link"?"linked":action.action==="close"?"closed":"open"};
+  if(action.action==="link")next.taskId=action.taskId;
+  else delete next.taskId;
+  return items.map(item=>item.id===m.id?next:item);
+}

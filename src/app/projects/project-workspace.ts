@@ -1,10 +1,13 @@
+import type { Memo } from "./change-memos";
+import { validMemos } from "./memo-store";
 import { asDrafts } from "./import-tasks";
 import { record, validBaseline, validHierarchy, validId, validTask } from "./project-integrity";
 import type { Drafts, Snapshot, Task } from "./model";
 import type { Baseline } from "./schedule-baseline";
 
-export type LocalProject = { teamView?: import("./team-history").TeamView; teamBase?: string; teamIds?: Record<number, number>; id: number; name: string; drafts: Drafts; baseline?: Baseline | null };
+export type LocalProject = { memos?: Memo[]; teamView?: import("./team-history").TeamView; teamBase?: string; teamIds?: Record<number, number>; id: number; name: string; drafts: Drafts; baseline?: Baseline | null };
 export type Workspace = {
+  memos?: Memo[];
   drafts: Drafts;
   baseline?: Baseline | null;
   projects: LocalProject[];
@@ -26,7 +29,7 @@ export function activeProject(workspace: Workspace) {
   return workspace.projects.find((p) => p.id === workspace.activeId);
 }
 
-function updateActive(workspace: Workspace, fields: Pick<LocalProject, "drafts"> | Pick<LocalProject, "baseline">): Workspace {
+function updateActive(workspace: Workspace, fields: Pick<LocalProject, "memos"> | Pick<LocalProject, "drafts"> | Pick<LocalProject, "baseline">): Workspace {
   if (!workspace.activeId) return { ...workspace, ...fields };
   return {
     ...workspace,
@@ -34,6 +37,10 @@ function updateActive(workspace: Workspace, fields: Pick<LocalProject, "drafts">
       p.id === workspace.activeId ? { ...p, ...fields } : p,
     ),
   };
+}
+
+export function withMemos(workspace: Workspace, memos: Memo[]) {
+  return updateActive(workspace, { memos });
 }
 
 export function withDrafts(workspace: Workspace, drafts: Drafts) {
@@ -113,10 +120,15 @@ function validDrafts(value: unknown, local: boolean): value is Drafts {
   return validHierarchy(rows, true);
 }
 
-function readDrafts(key: string): Drafts {
+// Keep root drafts and note resolutions in one atomic storage write.
+// A workspace without notes continues to use the original task map.
+function readDrafts(key: string): Pick<Workspace, "drafts" | "memos"> {
   const drafts = JSON.parse(localStorage.getItem(key + "drafts") ?? "{}");
+  if (record(drafts) && drafts.format === "notes-v1" && validMemos(drafts.memos) && validDrafts(drafts.drafts, false)) {
+    return {drafts: drafts.drafts, memos: drafts.memos};
+  }
   if (!validDrafts(drafts, false)) throw Error("drafts");
-  return drafts;
+  return {drafts};
 }
 
 function readProjects(key: string) {
@@ -128,6 +140,7 @@ function readProjects(key: string) {
   for (const item of stored) {
     if (!record(item) || !validId(item.id) || item.id < 0 || ids.has(item.id) ||
         typeof item.name !== "string" || !item.name.trim() || !validDrafts(item.drafts, true)) continue;
+    if (item.memos !== undefined && !validMemos(item.memos)) continue;
     if (item.teamIds !== undefined && (!record(item.teamIds) ||
       Object.entries(item.teamIds).some(([local, shared]) => !validId(Number(local)) ||
         String(Number(local)) !== local || !validId(shared)) ||
@@ -164,7 +177,7 @@ export function readWorkspace(key: string): Workspace {
   const workspace: Workspace = { drafts: {}, projects: [], baseline: null, activeId: 0 };
   const damagedBaselines: number[] = [];
   try {
-    workspace.drafts = readDrafts(key);
+    Object.assign(workspace, readDrafts(key));
     workspace.baseline = readBaseline(key, damagedBaselines);
   } catch {
     workspace.damagedDrafts = true;
@@ -211,17 +224,20 @@ export function writeChange(key: string, current: Workspace, next: Workspace) {
     if (stored.damaged || !same(stored.projects, current.projects)) return false;
     // Preserve damaged optional snapshots on unrelated edits and restores.
     const projects = next.projects.map(p => {
-      if (!Number.isSafeInteger(p.id) || !validDrafts(p.drafts, true)) throw Error("projects");
+      if (!Number.isSafeInteger(p.id) || !validDrafts(p.drafts, true) || (p.memos && !validMemos(p.memos))) throw Error("projects");
       return p.baseline == null && stored.invalidBaselines.has(p.id)
         ? { ...p, baseline: stored.invalidBaselines.get(p.id) } : p;
     });
     localStorage.setItem(key + "projects", JSON.stringify(projects));
   } else {
     if (current.damagedDrafts) throw Error("drafts");
-    if (!same(readDrafts(key), current.drafts) || !same(readBaseline(key), current.baseline ?? null)) return false;
+    if (!same(readDrafts(key), {drafts:current.drafts, memos:current.memos}) || !same(readBaseline(key), current.baseline ?? null)) return false;
     const field = current.baseline !== next.baseline ? "baseline" : "drafts";
     if (field === "drafts" && !validDrafts(next.drafts, false)) throw Error("drafts");
-    localStorage.setItem(key + field, JSON.stringify(next[field] ?? null));
+    if (field === "drafts" && next.memos?.length) {
+      if (!validMemos(next.memos)) throw Error("memos");
+      localStorage.setItem(key + field, JSON.stringify({format:"notes-v1", drafts:next.drafts, memos:next.memos}));
+    } else localStorage.setItem(key + field, JSON.stringify(next[field] ?? null));
   }
   return true;
 }
