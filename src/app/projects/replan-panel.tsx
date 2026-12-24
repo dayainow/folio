@@ -23,7 +23,11 @@ function Optional({fold,title,children}:{fold:boolean;title:string;children:impo
   return fold?<details className="rpOptional"><summary>{title}</summary>{children}</details>:<>{children}</>;
 }
 
-type View={bulk:boolean; startMemo?:Memo; record?:Revision; reset?:boolean};
+function memoLine(text:string,target="+"):Line{
+  return {...blank(),target,title:target==="+"?text:""};
+}
+
+type View={bulk:boolean; startMemo?:Memo; memoTarget?:string; record?:Revision; reset?:boolean};
 
 export function ReplanButton(props:Props) {
   const [daily,setDaily]=useState(false);
@@ -44,10 +48,10 @@ export function ReplanButton(props:Props) {
     <button type="button" className="rpTodayButton" onClick={()=>{setMessage("");setDaily(true);}}>{props.en?"Today’s checks":"오늘 확인할 일"}</button>
     {daily && <TodayChecks {...props} close={()=>setDaily(false)}
       request={record=>{setDaily(false);switchTo({bulk:false,record});}}
-      create={startMemo=>{
+      reviewMemo={(startMemo,memoTarget)=>{
         const draft=readPlanDraft(draftKey(props.draftScope,false));
         if(draft && (draft.lines.length || draft.target!=="+"))return false;
-        setDaily(false);switchTo({bulk:false,startMemo});return true;
+        setDaily(false);switchTo({bulk:false,startMemo,memoTarget});return true;
       }}/>}
     {message && <span role="status" className="rpNotice">{message}</span>}
     {view && <Panel {...props} key={JSON.stringify([props.draftScope,view.bulk,view.record?.id,view.reset])}
@@ -64,8 +68,8 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
   const storageKey=draftKey(draftScope,bulk);
   const [restored]=useState(()=>record?undefined:readPlanDraft(storageKey));
   const [base,setBase]=useState(record?.token??restored?.base??token);
-  const [lines,setLines]=useState<Line[]>(startMemo?[{...blank(),title:startMemo.text}]:record?.lines??restored?.lines??[]);
-  const [target,targetTask]=useState(restored?.target??"+");
+  const [lines,setLines]=useState<Line[]>(startMemo?[memoLine(startMemo.text,view.memoTarget)]:record?.lines??restored?.lines??[]);
+  const [target,targetTask]=useState(view.memoTarget??restored?.target??"+");
   const [note,setNote]=useState(restored?.note??"");
   const [fromMemo,setFromMemo]=useState<PlanDraft["memo"]>(startMemo?{id:startMemo.id,version:startMemo.version}:restored?.memo);
   const [batch,paste]=useState<string>();
@@ -187,14 +191,17 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
   const format=t("대상 | 업무명 | 담당자 | 시작일 | 종료일 | 시간 | 산출물 | 조치","Target | Title | Owner | Start | End | Hours | Deliverable | Action");
   const single=!bulk && !record;
   const quick=single && !lines.length;
-  function addNote(saved?:Memo){
+  function addNote(saved?:Memo,memoTarget="+"){
     const memo=saved?.text??note.trim();
     if(!memo || busy || !quick)return;
-    const dest=saved?"+":target;
+    if(saved && target!=="+" && note.trim()){
+      report(t("작성 중인 변경 이유를 먼저 마무리해 주세요.","Finish the current change reason first."));return;
+    }
+    const dest=saved?memoTarget:target;
     setFromMemo(saved?{id:saved.id,version:saved.version}:undefined);
     setSource(saved?t("변경 메모","Change note")+" #"+saved.id:direct);
     setReason(memo);targetTask(dest);
-    setLines([{...blank(),target:dest,title:dest==="+"?memo:""}]);
+    setLines([memoLine(memo,dest)]);
     if(!saved)setNote("");
     notice("");report("");
     ref.current?.querySelector(".rpBody")?.scrollTo(0,0);
@@ -301,7 +308,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
         </>}
         {feedback && <p className="memoNotice" role="status">{feedback}</p>}
         {error && <p role="alert">{error}</p>}
-        {batch===undefined && !!memos.length && <MemoList key={memos.length} {...{memos,rows,revisions,en,number}} change={updateMemo} create={addNote}
+        {batch===undefined && !!memos.length && <MemoList key={memos.length} {...{memos,rows,revisions,en,number}} change={updateMemo} reviewMemo={addNote}
           open={task=>{close("");openTask(task);}}/>}
       </fieldset> : <>
       {single ? <p>{confirm?t("반영할 내용을 마지막으로 확인하세요.","Check the changes before applying."):target==="+"?t("바로 검토하거나 필요한 정보만 추가하세요.","Review now or add optional details."):t("바뀐 값만 입력하세요. 빈칸은 기존 값을 유지합니다.","Only fill changes. Blank fields retain their values.")}</p>:<p>{briefing}</p>}
@@ -340,7 +347,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
           <div className="rpActions">{(!single || !line.selected) && <label><input type="checkbox" checked={line.selected} onChange={e=>patch(i,{selected:e.target.checked})}/>{i+1} · {same?t("유지","Keep"):line.hold?t("보류","Hold"):prior?t("수정","Edit"):t("신규","New")}</label>}
           {bulk && !record && !confirm && <label>{t("대상","Target")}<input list="rpTasks" value={line.target} onChange={e=>patch(i,{target:e.target.value})}/></label>}
           {(bulk || !!prior) && !record && !confirm && <label><input type="checkbox" checked={line.hold} onChange={e=>patch(i,{hold:e.target.checked})}/>{t("보류로 전환","Put on hold")}</label>}
-          {!record && !confirm && <button onClick={()=>{if(!bulk){if(!fromMemo)setNote(line.target==="+"?line.title:reason);setFromMemo(undefined);targetTask(line.target);}setLines(lines.filter((_,k)=>i!==k));report("");}}>{bulk?t("행 빼기","Remove row"):t("다시 입력","Back to entry")}</button>}</div>
+          {!record && !confirm && <button onClick={()=>{if(!bulk){if(!fromMemo)setNote(line.target==="+"?line.title:reason);setFromMemo(undefined);targetTask(fromMemo?"+":line.target);}setLines(lines.filter((_,k)=>i!==k));report("");}}>{bulk?t("행 빼기","Remove row"):t("다시 입력","Back to entry")}</button>}</div>
           {prior && <small>{t("기존","Before")} · #{number(prior.id)} {summary(prior)} · {prior.progress}%</small>}
           {!confirm && !record && <Optional fold={single && !prior} title={t("업무명·담당자·일정 등 편집","Edit title, owner, dates and more")}><div className="rpFields">{fields.map(([k,label])=><label key={k}>{label}<input list={k==="owner"?"rpOwners":undefined} value={line[k]} placeholder={prior && k!=="output" ? k==="estimate"?String(hours(prior.effort)):prior[k]:""} onChange={e=>patch(i,{[k]:e.target.value})}/></label>)}</div></Optional>}
           {issue ? <strong className="rpIssue">{issue}</strong> : <b>{t("반영안","After")} · {summary(next)} {line.hold && t(" · 보류"," · Hold")} {line.output && " · "+line.output}</b>}
@@ -379,7 +386,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
           <ol>
             <li>{t("대화를 여러 줄 붙여넣고 필요한 줄만 선택하세요. 저장한 메모는 WBS의 오늘 확인할 일에서 처리할 수 있습니다.","Paste several lines and select what to save. Follow up in Today’s checks on the WBS.")}</li>
             <li>{t("최종 검토 전에 잔여 공수 차이와 늦어지는 업무를 확인하세요. 후속 업무의 예상 날짜는 자동 반영되지 않습니다.","Review changes in remaining hours and later finishes before submitting. Forecast dates are informational.")}</li>
-            <li>{t("아직 미정이면 메모로 저장하세요. 결정되면 새 업무로 검토하거나 기존 업무에 연결할 수 있습니다.","Save undecided requests as notes. Later, review as a new task or link to an existing one.")}</li>
+            <li>{t("기존 업무 선택에서 메모만 연결하거나 수정안을 작성하세요. 메모가 변경 이유로 채워집니다.","Choose task lets you link a note or propose an edit. The note becomes the reason.")}</li>
             <li>{t("새 일이 생기면 업무명을 한 줄로 적으세요. 메신저나 전화로 받은 요청도 됩니다.","For new work, enter a short task title. A message or call is enough.")}</li>
             <li>{t("기존 일을 바꾸려면 대상을 선택하고 이유를 적은 뒤 달라진 값만 입력하세요. 빈칸은 그대로 유지됩니다.","For existing work, choose a task and enter the reason. Edit only changed fields. Blanks retain their values.")}</li>
             <li>{t("진행률만 바뀌면 WBS에서 바로 수정하세요. 결정 전에는 보류로 바꾸지 마세요. 보류하면 공수 합계에서 빠집니다.","Update progress directly in WBS. Hold excludes work from totals. Wait for a decision before using it.")}</li>

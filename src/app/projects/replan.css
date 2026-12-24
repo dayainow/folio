@@ -84,7 +84,12 @@
 .wp .rp .memoItem button {background:var(--card);height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .wp .rp .memoList .memoTask {text-align:left;justify-content:start;color:var(--jade)}
 .wp .rp .memoList .rpActions input {flex:1;min-width:120px}
-.wp .rp .memoMatches {display:grid;grid-template-columns:minmax(0,1fr);max-height:216px;overflow:auto;gap:4px}
+.wp .rp .memoMatches {display:grid;grid-template-columns:minmax(0,1fr);max-height:min(38dvh,330px);overflow:auto;overscroll-behavior:contain;gap:6px}
+.wp .rp .memoMatch {display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:9px;border-radius:9px;background:var(--card);border:1px solid var(--border)}
+.wp .rp .memoMatch span {flex:1 1 180px;min-width:0;overflow-wrap:anywhere;white-space:normal;font-weight:600}
+.wp .rp .memoMatch .rpActions {gap:6px}
+.wp .rp .memoMatch small {white-space:normal;max-width:16em;line-height:1.4}
+.wp .rp .memoMatch button:last-child {color:var(--jade);background:var(--wash);font-weight:600}
 .wp .rp .memoEntry {justify-content:flex-end}
 .wp .rp .memoEntry small {margin-right:auto}
 .wp .rp .memoItem button:hover {border-color:var(--jade)}
