@@ -4,7 +4,7 @@ Folio는 브라우저에 저장되는 개인·팀 워크스페이스다. 일지 
 
 ## 요구 사항
 
-- Node.js 20+ 권장
+- Node.js 22.22.2+ 권장
 - npm 10+
 - (선택) Supabase 프로젝트, Beacon CLI, Jira/GitHub/Slack/Discord
 

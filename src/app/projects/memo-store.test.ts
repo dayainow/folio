@@ -32,3 +32,10 @@ it("does not overwrite a damaged store",()=>{
   expect(()=>writeChange(key,view,withMemos(view,[]))).toThrow();
   expect(localStorage.getItem(key+"drafts")).toEqual(bad);
 });
+
+it("commits selected notes together and rejects a whole batch if any line conflicts",()=>{
+  const original=editMemos([],{action:"add",text:"One"},true);
+  expect(()=>editMemos(original,{action:"batch",texts:["Two"," one "]},true)).toThrow();
+  expect(original).toHaveLength(1);
+  expect(editMemos(original,{action:"batch",texts:["Two","Three"]},true).map(n=>n.id)).toEqual([1,2,3]);
+});

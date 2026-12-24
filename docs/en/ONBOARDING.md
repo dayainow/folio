@@ -8,7 +8,7 @@ Get started with Folio in about **10 minutes**.
 
 ## Before you start
 
-- Node.js 20+
+- Node.js 22.22.2+
 - Clone the Folio repository
 
 ```bash

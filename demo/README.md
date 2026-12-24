@@ -6,6 +6,13 @@ The preview bundles the project screen and the sample launch data. It uses an in
 
 To resume after a reset, use **Backup and restore → Download JSON backup** before closing the tab. Choose that file in the demo or the full project screen and review the preview. **Restore as new project** opens a separate WBS. Keep the JSON private because it includes descriptions and assignees in plain text. Each backup covers one project.
 
+## Try a change from a message
+
+1. Open **WBS → Revise plan → One change**. Paste two lines into the new task field, check one and choose **Save selected notes**. Close the dialog.
+2. In **Today’s checks**, select **Review as new task**. Expand the task fields and enter 6.5 hours. Check the remaining work change before applying. Forecast dates for dependent tasks never move them automatically.
+
+**WBS → 기획 변경 → 한 건**에서 두 줄을 붙여넣고 한 줄만 골라 **선택한 메모 저장**을 누르세요. 창을 닫고 **오늘 확인할 일 → 새 업무로 검토**에서 편집 항목을 펼쳐 6.5시간을 입력하면 반영 전에 잔여 공수가 얼마나 늘어나는지 볼 수 있습니다. [메모와 일정 영향 안내](../docs/projects.md#대화에서-필요한-내용만-남기기)
+
 ## Try the keyboard
 
 1. Press **Tab** and activate **Skip to current view**. Open **Find menus and tasks** with **⌘K** or **Ctrl+K**, type `WBS`, then press **Enter**.
@@ -18,7 +25,7 @@ The full app has theme and high-contrast settings in the header. In the preview,
 
 ## Reproduce the download
 
-Use Node.js 22 and npm in the repository root.
+Use Node.js 22.22.2 or later in the 22.x series and npm in the repository root.
 
 ```sh
 npm ci

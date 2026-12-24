@@ -13,6 +13,11 @@ export function editMemos(items:Memo[],action:MemoAction,en:boolean):Memo[]{
   const duplicate=(text:string)=>items.some(m=>m.status==="open" && same(m.text)===same(text));
   const repeated=en?"This note is already open.":"같은 메모가 이미 미결 목록에 있습니다.";
   const invalid=en?"Check the note and try again.":"메모를 다시 확인하세요.";
+  if(action.action==="batch"){
+    if(!action.texts.length || action.texts.length>100)throw Error(invalid);
+    // Commit the completed array once, so undo and storage failures apply to the whole selection.
+    return action.texts.reduce((next,text)=>editMemos(next,{action:"add",text},en),items);
+  }
   if(action.action==="add"){
     const text=action.text.trim();
     if(!text || text.length>120 || /[\r\n]/.test(text))throw Error(invalid);

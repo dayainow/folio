@@ -11,6 +11,7 @@ import { LanguageToggle } from '@/components/language-toggle';
 import { useI18n } from '@/components/i18n-provider';
 import { ThemeToggle } from '@/components/theme-toggle'
 import { HelpTipsButton } from '@/components/help-tips';
+import { ProductivityHost } from '@/components/productivity-host';
 import { ShortcutSettingsButton } from '@/components/shortcut-settings';
 import { StorageModeToggle } from '@/components/storage-mode-toggle';
 import { CollabModeToggle } from '@/components/collab-mode-toggle';
@@ -143,11 +144,6 @@ const PwaInstallPrompt = dynamic(
 
 const WelcomeModal = dynamic(
   () => import('@/components/welcome-modal').then((m) => ({ default: m.WelcomeModal })),
-  { ssr: false, loading: () => null },
-);
-
-const ProductivityHost = dynamic(
-  () => import('@/components/productivity-host').then((m) => ({ default: m.ProductivityHost })),
   { ssr: false, loading: () => null },
 );
 

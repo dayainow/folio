@@ -361,3 +361,41 @@ test("blocked session storage still allows reopening a draft before reload",asyn
   await button(page,"지우기").click();
   await expect(input).toHaveValue("");
 });
+
+test("paste selected notes, review from today, preview impact before applying",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  const d=await openPlan(page);
+  await d.getByLabel("새 업무 이름").evaluate(el=>{
+    const data=new DataTransfer();
+    data.setData("text/plain","인사말\n- 모바일 시연\n2. 검수 의견 정리\n3. 모바일 시연");
+    el.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:data}));
+  });
+  await expect(button(page,"선택한 메모 저장")).toBeDisabled();
+  await expect(d.getByRole("checkbox",{name:/중복/})).toBeDisabled();
+  for(const name of ["모바일 시연","검수 의견 정리"])await d.getByRole("checkbox",{name,exact:true}).check();
+  await button(page,"선택한 메모 저장").click();
+  await expect(d.locator(".memoItem")).toHaveCount(2);
+  await expect(d).not.toContainText("인사말");
+  await button(page,"여러 줄 붙여넣기").click();
+  await d.getByLabel("회의 내용이나 대화 붙여넣기").fill("모바일 시연");
+  await expect(d.getByRole("checkbox",{name:/이미 미결/})).toBeDisabled();
+  await button(page,"취소").click();
+  await button(page,"닫기").click();
+  await expect(page.locator(".wpTable")).not.toContainText("모바일 시연");
+  await button(page,"오늘 확인할 일").click();
+  const daily=page.getByRole("dialog",{name:"오늘 확인할 일"});
+  await expect(daily.locator(".memoItem")).toHaveCount(2);
+  expect(await daily.locator(".rpBody").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  await daily.locator(".memoItem").filter({hasText:"검수 의견 정리"}).getByText("확인 끝").click();
+  await button(page,"새 업무로 검토").click();
+  await expect(d.locator(".rpEffects")).toContainText("공수 미정 1건");
+  await d.getByText("업무명·담당자·일정 등 편집").click();
+  await d.locator(".rpFields").getByLabel("시간").fill("6.5");
+  await expect(d.locator(".rpEffects")).toContainText("+6.5h");
+  await button(page,"최종 검토").click();
+  await expect(d.locator(".rpEffects")).toContainText("+6.5h");
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await expect(page.locator(".wpTable")).toContainText("모바일 시연");
+  await button(page,"오늘 확인할 일").click();
+  await expect(daily.locator(".memoItem")).toHaveCount(0);
+});

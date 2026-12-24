@@ -13,6 +13,7 @@ vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -168,7 +169,8 @@ it("distinguishes dates set or cleared from a task added after capture", async (
 });
 
 it("confirms replace and removal, resets the changed filter, and undoes without changing tasks", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const confirm = vi.fn<typeof window.confirm>().mockReturnValue(false);
+  vi.stubGlobal("confirm", confirm);
   await start();
   click("기준 일정 저장");
   const original = read().baseline;
@@ -201,7 +203,7 @@ it("keeps the old comparison and history on quota failure", async () => {
   await start();
   click("기준 일정 저장");
   const saved = read();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.stubGlobal("confirm", vi.fn(() => true));
   vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
   click("기준 삭제");
   expect(screen.getByRole("alert")).toHaveTextContent("기준 일정을 저장할 수 없습니다");

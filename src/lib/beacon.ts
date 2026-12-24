@@ -331,23 +331,8 @@ export async function parseBeaconDbBytes(bytes: Uint8Array): Promise<BeaconDbPay
  */
 async function readBeaconDbFromPath(filePath: string): Promise<BeaconDbPayload | null> {
   try {
-    // Node 22+ built-in. @types/node 20에는 타입이 없어 동적 로드한다.
-    const sqlite = (await import(
-      // @ts-expect-error node:sqlite is available at runtime on Node 22+
-      'node:sqlite'
-    )) as {
-      DatabaseSync: new (
-        path: string,
-        options?: { readOnly?: boolean },
-      ) => {
-        prepare: (sql: string) => {
-          all: (...params: unknown[]) => unknown[]
-          get: (...params: unknown[]) => unknown
-        }
-        exec: (sql: string) => void
-        close: () => void
-      }
-    }
+    // Resolve the server-only driver at runtime so client bundles never include it.
+    const sqlite = process.getBuiltinModule('node:sqlite')
     const db = new sqlite.DatabaseSync(filePath, { readOnly: true })
     try {
       try {

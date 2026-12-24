@@ -8,16 +8,17 @@ export type Memo = {
 };
 export type MemoAction =
   | {action:"add"; text:string}
+  | {action:"batch"; texts:string[]}
   | ({id:number; version:number} & ({action:"link"; taskId:number}|{action:"close"|"reopen"}));
 
 type Props = {
-  memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
+  inline?:boolean; memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
   change:(action:MemoAction)=>Promise<boolean>; create:(memo:Memo)=>void; open:(task:Task)=>void;
 };
 
 const normalized = (s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
 
-export function MemoList({memos,rows,revisions,en,number,change,create,open}:Props){
+export function MemoList({inline,memos,rows,revisions,en,number,change,create,open}:Props){
   const t=(ko:string,english:string)=>en?english:ko;
   const list=useRef<HTMLElement>(null);
   const [archive,showArchive]=useState(false);
@@ -38,10 +39,10 @@ export function MemoList({memos,rows,revisions,en,number,change,create,open}:Pro
     showArchive(done);search("");choose(undefined);more(6);
   }
   return <section ref={list} className="memoList" aria-label={t("변경 메모","Change notes")}>
-    <div className="rpActions">
+    {!inline && <div className="rpActions">
       <button aria-pressed={!archive} onClick={()=>switchList(false)}>{t("미결 메모","Open notes")} {active.length}</button>
       <button aria-pressed={archive} onClick={()=>switchList(true)}>{t("처리한 메모","Handled")} {memos.length-active.length}</button>
-    </div>
+    </div>}
     {(memos.length>5 || query) && <input type="search" aria-label={t("메모 검색","Search notes")}
       placeholder={t("메모 또는 연결한 업무 검색","Search notes or linked tasks")} value={query}
       onChange={e=>{search(e.target.value);more(6);}}/>}
@@ -54,7 +55,7 @@ export function MemoList({memos,rows,revisions,en,number,change,create,open}:Pro
       const label=(task:Task)=>"#"+number(task.id)+" · "+task.title;
       const link=async(task:Task)=>{
         if(await change({...key,action:"link",taskId:task.id})){
-          switchList(true);
+          switchList(!inline);
           requestAnimationFrame(()=>list.current?.scrollIntoView({block:"nearest"}));
         }
       };
