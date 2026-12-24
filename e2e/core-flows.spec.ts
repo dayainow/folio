@@ -373,12 +373,37 @@ test.describe('Folio core flows (P66)', () => {
     await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('workspace_tasks') || '[]').length)).toBe(1)
   })
 
+  test('without the proposal service, edited notes still require explicit approval', async ({ page }) => {
+    await page.route('**/api/ai/generate', (route) => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
+    await page.goto('/')
+    await page.getByRole('button', { name: /요약|summary/i }).click()
+    await page.getByRole('button', { name: /추가 위젯 더보기/ }).click()
+    await page.getByRole('button', { name: /^AI$/ }).click()
+    const dialog = page.getByRole('dialog', { name: /AI 도구/i })
+    await dialog.getByRole('button', { name: '실행' }).click()
+    const notes = dialog.getByPlaceholder(/회의 기록/)
+    const suggest = dialog.getByRole('button', { name: /실행 항목 제안/ })
+    const approve = dialog.getByRole('button', { name: /선택 항목 승인 후 추가/ })
+    await notes.fill('할 일: 고객 시안 보내기')
+    await suggest.click()
+    await expect(dialog.getByRole('status')).toContainText('이 기기')
+    await expect(approve).toBeVisible()
+    await notes.fill('할 일: 태블릿 화면 확인\n할 일: 시안 보내기')
+    await expect(approve).toHaveCount(0)
+    await suggest.click()
+    await dialog.getByRole('checkbox').last().uncheck()
+    const titles = () => page.evaluate(() => (JSON.parse(localStorage.getItem('workspace_tasks') || '[]') as {title:string}[]).map(t => t.title))
+    await expect.poll(titles).toEqual([])
+    await approve.click()
+    await expect.poll(titles).toEqual(['태블릿 화면 확인'])
+  })
+
   test('weekly review confirms next-week focus before persisting it', async ({ page }) => {
     await page.goto('/')
     await page.getByText('주간 리뷰', { exact: true }).click()
     await page.getByRole('textbox', { name: '1순위 목표' }).fill('고객 피드백 정리')
     await expect.poll(async () => page.evaluate(() => localStorage.getItem('folio_weekly_plans_v1'))).toBeNull()
-    await page.getByRole('button', { name: /주간 리뷰 완료/ }).click()
+    await page.getByRole('button', { name: '리뷰 완료', exact: true }).click()
     await expect(page.getByText('이번 주를 정리하고 다음 주 초점을 확정했습니다.')).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const plans = JSON.parse(localStorage.getItem('folio_weekly_plans_v1') || '{}') as Record<string, { focus?: string[] }>
@@ -390,6 +415,7 @@ test.describe('Folio core flows (P66)', () => {
   })
 
   test('weekly focus creates one executable backlog task', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-14T12:00:00'))
     await page.addInitScript(() => {
       localStorage.setItem('folio_weekly_plans_v1', JSON.stringify({
         '2026-08-10': {
@@ -507,7 +533,7 @@ test.describe('Folio core flows (P66)', () => {
     })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
-    const shutdownReview = page.getByText('오늘 업무 닫기', { exact: true })
+    const shutdownReview = page.getByText('오늘 업무 정리', { exact: true })
     if (!(await page.getByRole('textbox', { name: '내일의 첫 행동' }).isVisible())) await shutdownReview.click()
     await expect(page.getByText(/Top 3 1\/2 완료 · 미완료 1/)).toBeVisible()
     await page.getByRole('button', { name: '내일 첫 행동으로 제안 적용: Top 3 미완료 업무' }).click()

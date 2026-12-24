@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { advancedSearchAll } from '@/lib/search'
 import type { GroundedAnswer, GroundingSource } from '@/lib/ai-grounded'
 import { sourceSystemLabel } from '@/lib/provenance'
-import { proposalsToTasks, type ActionProposal, type ActionExtractionResult } from '@/lib/ai-action-items'
+import { extractActionItemsLocal, proposalsToTasks, type ActionProposal, type ActionExtractionResult } from '@/lib/ai-action-items'
 
 type Tab = 'assist' | 'edit' | 'search' | 'actions' | 'analyze'
 
@@ -122,6 +122,8 @@ export function AiToolsPanel({
   const [hits, setHits] = useState<SemanticHit[]>([])
   const [targetLang, setTargetLang] = useState('en')
   const [grounded, setGrounded] = useState<GroundedAnswer | null>(null)
+  const [actionNotes, setActionNotes] = useState('')
+  const [actionHint, setActionHint] = useState('')
   const [proposals, setProposals] = useState<ActionProposal[]>([])
   const [selectedProposals, setSelectedProposals] = useState<Set<string>>(new Set())
 
@@ -274,29 +276,40 @@ export function AiToolsPanel({
   }, [])
 
   const runActionExtraction = useCallback(async () => {
-    const notes = text.trim()
+    const notes = actionNotes.trim()
     if (!notes || busy) return
     setBusy(true)
     setOutput('')
+    setActionHint('')
     setProposals([])
     try {
-      const response = await fetch('/api/ai/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-        body: JSON.stringify({ kind: 'actions', notes }),
-      })
-      const data = await response.json() as ActionExtractionResult & { error?: string }
-      if (!response.ok) throw new Error(data.error || '실행 항목 추출 실패')
-      setProposals(data.proposals)
-      setSelectedProposals(new Set(data.proposals.map((proposal) => proposal.id)))
-      setMeta(`${data.source}${data.provider ? ` · ${data.provider}` : ''} · 제안 ${data.proposals.length}개`)
-      if (!data.proposals.length) setOutput('명시적으로 합의된 후속 작업을 찾지 못했습니다.')
-    } catch (error) {
-      setOutput(error instanceof Error ? error.message : '실행 항목 추출 실패')
+      let items: ActionProposal[]
+      let offline = false
+      try {
+        const response = await fetch('/api/ai/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+          body: JSON.stringify({ kind: 'actions', notes }),
+        })
+        if (!response.ok) throw new Error('실행 항목 제안 실패')
+        const data = await response.json() as ActionExtractionResult
+        if (!Array.isArray(data.proposals)) throw new Error('제안 형식 오류')
+        items = data.proposals
+      } catch {
+        // Reuse the same rule-based extractor without sending the text to another service.
+        items = extractActionItemsLocal(notes.slice(0, 12000))
+        offline = true
+      }
+      setProposals(items)
+      setSelectedProposals(new Set(items.map((item) => item.id)))
+      setActionHint([
+        offline ? '서버를 사용할 수 없어 이 기기에서 할 일을 찾았습니다.' : '',
+        !items.length ? '할 일을 찾지 못했습니다. “할 일”로 시작하는 한 줄을 적어 보세요.' : '',
+      ].filter(Boolean).join(' '))
     } finally {
       setBusy(false)
     }
-  }, [text, busy])
+  }, [actionNotes, busy])
 
   const approveActions = useCallback(async () => {
     const approved = proposals.filter((proposal) => selectedProposals.has(proposal.id))
@@ -306,12 +319,13 @@ export function AiToolsPanel({
       const existing = await loadTasksWithFallback()
       const created = proposalsToTasks(approved, existing)
       if (!created.length) {
-        setOutput('동일한 제목의 일정이 이미 있어 새로 추가하지 않았습니다.')
+        setOutput('비어 있거나 이미 등록된 제목입니다. 제목을 확인하세요.')
         return
       }
       await saveTasksWithFallback([...existing, ...created])
       setOutput(`${created.length}개 실행 항목을 Backlog에 추가했습니다. 승인하지 않은 항목은 저장하지 않았습니다.`)
       setMeta('사용자 승인 완료')
+      setActionHint('')
       setProposals([])
       setSelectedProposals(new Set())
     } finally {
@@ -375,9 +389,15 @@ export function AiToolsPanel({
 
           {tab === 'actions' && (
             <div className="space-y-2">
-              <Textarea value={text} onChange={(event) => setText(event.target.value)} placeholder={'회의 기록을 붙여넣으세요.\n예: 민수가 8/20까지 배포 체크리스트를 정리하기로 함.'} className="min-h-32 text-sm" />
-              <Button type="button" size="sm" className="h-7 gap-1.5 text-[11px]" disabled={busy || !text.trim()} onClick={() => void runActionExtraction()}><ListChecks className="size-3.5" />실행 항목 제안</Button>
-              <p className="text-[10px] text-muted-foreground">제안만 생성합니다. 아래에서 선택하고 승인하기 전에는 일정이 변경되지 않습니다.</p>
+              <Textarea value={actionNotes} readOnly={busy} onChange={(event) => {
+                setActionNotes(event.target.value)
+                setActionHint('')
+                setOutput('')
+                setProposals([])
+              }} placeholder={'회의 기록이나 요청 메모를 붙여넣으세요.\n예: 민수가 8/20까지 배포 체크리스트를 정리하기로 함.'} className="min-h-32 text-sm" />
+              <Button type="button" size="sm" className="h-7 gap-1.5 text-[11px]" disabled={busy || !actionNotes.trim()} onClick={() => void runActionExtraction()}><ListChecks className="size-3.5" />실행 항목 제안</Button>
+              <p className="text-[11px] text-muted-foreground">선택한 항목을 승인할 때만 일정에 추가합니다.</p>
+              {actionHint && <p role="status" className="text-xs text-muted-foreground">{actionHint}</p>}
             </div>
           )}
 
