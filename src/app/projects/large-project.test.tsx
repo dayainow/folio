@@ -55,17 +55,22 @@ it("walks unordered children once per level in source order, including orphan ro
   expect([...wbsNumbers(mixed).values()]).toEqual(["1", "2", "2.1", "2.2", "2.3", "3"]);
 });
 
-it("visits each WBS row exactly once across ranges and retains the off-page parent", async () => {
+// Keep the full 1,000-row fixture in both runs. Start the second run on
+// page 10 so the transition across the split is covered as well.
+it.each([0, 10])("visits each WBS row in order across ten pages from offset %i", async (first) => {
   await start();
   expect(all(".wpPages")).toHaveLength(2);
-  const numbers: string[] = [];
-  for (let i = 0; i < 20; i++) {
+  const numbers = [...wbsNumbers(rows).values()];
+  expect(numbers).toHaveLength(1000);
+  if (first) change(page, String(first - 1));
+  for (let i = first; i < first + 10; i++) {
     if (i) change(page, String(i));
-    expect(all(".wpTable .wpNumber")).toHaveLength(50);
-    numbers.push(...all(".wpNumber").map(node => node.textContent!));
+    const visible = all(".wpTable .wpNumber").map(node => node.textContent);
+    expect(visible).toHaveLength(50);
+    expect(visible).toEqual(numbers.slice(i * 50, (i + 1) * 50));
     if (i === 1) expect(one(".wpPageParent")).toHaveTextContent("상위 업무 · 3 QA 업무 0041");
   }
-  expect(numbers).toEqual([...wbsNumbers(rows).values()]);
+  if (first === 0) return;
   expect(one(".wpTable")).toHaveTextContent("QA 업무 1000");
   expect(one(".wpPages button:last-child")).toBeDisabled();
   fireEvent.click(all(".wpPages button:first-child").at(-1)!);
