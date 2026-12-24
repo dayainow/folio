@@ -67,7 +67,7 @@ function Practice({en,team,admin,close}:GuideProps & {close:()=>void}){
       <div className="rpTrack" aria-hidden="true">{[0,1,2].map(i=><i key={i} data-on={i<=step}/>)}</div>
       <h2 ref={heading} tabIndex={-1}><small>{ready?t("완료","Done"):(step+1)+" / 3"}</small> {titles[step]}</h2>
       {step===0 && <>
-        <p>{edit?t("기존 8시간에 4시간을 더하는 상황입니다. 실제 화면에서는 ‘무엇을 바꾸나요?’에서 해당 업무를 고르세요.","Add 4 hours to an 8-hour task. In the app, choose it under What is changing?"):t("전화로 새 요청이 왔다고 가정해 보세요. 회의 등록은 필요 없습니다.","Imagine a request by phone. No meeting entry is needed.")}</p>
+        <p>{edit?t("기존 8시간에 4시간을 더하는 상황입니다. 실제 화면에서는 ‘무엇을 바꾸나요?’에서 해당 업무를 고르세요.","Add 4 hours to an 8-hour task. In the app, choose it under What is changing?"):t("전화로 새 요청이 왔어요. 확정되면 ‘다음’, 아직 논의 중이면 실제 화면에서 ‘메모로 저장’을 누르세요.","Imagine a request by phone. Choose Next if confirmed. In the app, choose Save as note if undecided.")}</p>
         {edit && <b>#24 · {example} · 8h</b>}
         <label>{edit?t("변경 이유","Reason for change"):t("새 업무 이름","New task title")}
           <input maxLength={120} value={note} placeholder={edit?reason:example} onChange={e=>{setNote(e.target.value);setHint("");}} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();next();}}}/></label>
@@ -88,6 +88,7 @@ function Practice({en,team,admin,close}:GuideProps & {close:()=>void}){
         <p>{team?(admin?"관리자가 승인하면 팀 업무에 반영됩니다.":"실제 변경안은 관리자 승인 후 팀에 반영됩니다."):t("실제 변경은 내 초안에 저장됩니다. 팀 공유는 별도입니다.","Real changes go to your draft. Sharing is separate.")}</p>
         <strong>{t("실제 화면 경로","In the app")}</strong>
         <p>WBS → {t("기획 변경 → 한 건","Revise plan → One change")}</p>
+        <small>{t("실제 입력은 창을 닫아도 같은 탭에서 이어 쓸 수 있어요.","Reopen the plan dialog in this tab to resume your draft.")}</small>
         <small>{t("변경이 없는 날은 입력하지 않아도 됩니다.","No change? No entry needed.")}</small>
       </>}
       {hint && <p role="alert">{hint}</p>}

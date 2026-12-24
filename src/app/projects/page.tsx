@@ -3,6 +3,7 @@ import { PublicHistory } from "./public-history";
 import { freezePlan, point } from "./plan-history";
 import { ClosureButton } from "./closure";
 import { PlanTutorial } from "./plan-tutorial";
+import { editMemos } from "./memo-store";
 import { ReplanButton } from "./replan-panel";
 import { readFile as readChangeFile } from "./import-file";
 import { Circle, CircleCheck } from "lucide-react";
@@ -50,7 +51,7 @@ import {
   type Snapshot,
 } from "./model";
 import {
-  activeProject, addProject, cachedSource, firstScheduledDate, projectName, readWorkspace, rememberProject, withBaseline, withDrafts, writeChange,
+  activeProject, addProject, cachedSource, firstScheduledDate, projectName, readWorkspace, rememberProject, withBaseline, withDrafts, withMemos, writeChange,
   type Change, type Workspace,
 } from "./project-workspace";
 import { csrfFetch } from "@/lib/csrf";
@@ -130,6 +131,7 @@ export default function Projects() {
   const [workspace, setWorkspace] = useState<Workspace>({ drafts: {}, projects: [], activeId: 0 });
   const project = activeProject(workspace);
   const data = project ? empty : source;
+  const memos = (project ? project.memos : workspace.memos) ?? [];
   const drafts = project?.drafts ?? workspace.drafts;
   const baseline = project ? project.baseline : workspace.baseline;
   const sourceName = source.example && en ? "Product launch (sample)" : source.name || tr("프로젝트");
@@ -615,6 +617,7 @@ export default function Projects() {
     const reserved = baseline ? Object.keys(baseline.dates).map(Number).filter(Number.isSafeInteger) : [];
     if (baseline?.origin) reserved.push(...Object.keys(baseline.origin.rows).map(Number));
     if (project?.teamIds) reserved.push(...Object.keys(project.teamIds).map(Number), ...Object.values(project.teamIds));
+    for(const m of memos) if(m.taskId) reserved.push(m.taskId);
     return reserved;
   }
   function create(date = "") {
@@ -1175,7 +1178,14 @@ export default function Projects() {
                       open={open} baseline={baseline} sample={data.example?data.rows:undefined}/>
                     <ClosureButton rows={storedRows} sharedIds={project?.teamIds} today={todayKey} en={en}
                       project={project?.name??sourceName} open={open} evidence={t=>t.outcome??""}/>
-                    <ReplanButton sharedIds={project?.teamIds} rows={storedRows} en={en} today={todayKey} token={String(workspace.activeId)}
+                    <ReplanButton key={workspace.activeId} draftScope={key+workspace.activeId+":"} memos={memos} openTask={open} preview={preview}
+                      changeMemo={async action=>{
+                        if(action.action==="link" && !storedRows.some(r=>r.id===action.taskId))
+                          throw Error(en?"Task no longer available.":"연결할 업무를 확인하세요.");
+                        if(!commitEdit(withMemos(workspace,editMemos(memos,action,en))))
+                          throw Error(en?"Could not save. Check storage and other tabs.":"저장하지 못했습니다. 저장 공간과 다른 탭을 확인하세요.");
+                      }}
+                      sharedIds={project?.teamIds} rows={storedRows} en={en} today={todayKey} token={String(workspace.activeId)}
                       links={storedRows.flatMap(t=>t.predecessorIds?.map(from=>({from,to:t.id}))??[])}
                       blocked={incomplete || workspace.damagedProjects ? (en?"Reload and verify your drafts.":"초안과 프로젝트를 확인하세요."):undefined}
                       importSheet={async file=>{
@@ -1193,6 +1203,7 @@ export default function Projects() {
                       save={async (plan,changes)=>{
                         const next={...drafts};
                         let newId=nextDraftId(rawRows,baselineIds());
+                        const memoTask=changes[0]?.prior?.id??newId;
                         const at=new Date().toISOString();
                         for(const {prior,next:task,output,hold} of changes){
                           const id=prior?.id??newId--;
@@ -1202,7 +1213,12 @@ export default function Projects() {
                           const description=output?[task.description,(en?"[Deliverable] ":"[산출물] ")+output].filter(Boolean).join("\n"):task.description;
                           next[id]={...task,id,description,decisions:[...task.decisions??[],{at,note,before,after,revision:{expected:changes.length,source:plan.source,reason:plan.reason,before:prior?point(prior):null,after:point(task)}}]};
                         }
-                        if(!commitEdit(withDrafts(workspace,next),{bulkCount:changes.length}))
+                        let updated=withDrafts(workspace,next);
+                        if(plan.memo){
+                          const taskId=memoTask;
+                          updated=withMemos(updated,editMemos(memos,{action:"link",...plan.memo,taskId},en));
+                        }
+                        if(!commitEdit(updated,{bulkCount:changes.length}))
                           throw Error(en?"Save failed. Check for changes in another tab.":"저장하지 못했습니다. 다른 탭의 변경을 확인하세요.");
                         switchScope(-1);
                       }}/>

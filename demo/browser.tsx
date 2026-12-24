@@ -5,6 +5,7 @@ import { example } from "../src/app/api/openproject/example";
 // The portable page has no server. Keep even the sample edits in this tab only.
 const values = new Map<string, string>();
 export const previewStorage = {
+  removeItem: (key: string) => { values.delete(key); },
   getItem: (key: string) => values.get(key) ?? null,
   setItem: (key: string, value: string) => values.set(key, value),
 };

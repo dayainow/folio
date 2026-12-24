@@ -76,3 +76,37 @@
 .wp .rpPractice .rpBody {min-height:0}
 .wp .rpPractice .rpHead {gap:8px}
 .wp .rpPractice .rpActions button {min-height:42px}
+
+.wp .rp .memoList {border-top:1px solid var(--border);padding-top:12px;gap:8px}
+.wp .rp .memoList button[aria-pressed=true] {background:var(--wash);color:var(--jade);font-weight:700;border-color:var(--jade)}
+.wp .rp .memoItem {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;border-radius:12px;background:var(--wash);line-height:1.5;min-width:0}
+.wp .rp .memoItem strong {white-space:normal;overflow-wrap:anywhere}
+.wp .rp .memoItem button {background:var(--card);height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.wp .rp .memoList .memoTask {text-align:left;justify-content:start;color:var(--jade)}
+.wp .rp .memoList .rpActions input {flex:1;min-width:120px}
+.wp .rp .memoMatches {display:grid;grid-template-columns:minmax(0,1fr);max-height:216px;overflow:auto;gap:4px}
+.wp .rp .memoEntry {justify-content:flex-end}
+.wp .rp .memoEntry small {margin-right:auto}
+.wp .rp .memoItem button:hover {border-color:var(--jade)}
+.wp .rp .memoNotice {font-weight:600;color:var(--jade);line-height:1.5}
+.wp .rp label.memoSelect {display:flex;align-items:center;gap:10px;white-space:nowrap}
+.wp .rp .memoSelect select {flex:1;min-width:0}
+.wp .rp .rpTabs .rpLearn {margin-left:auto}
+.wp .rp:has(.rpQuick) .rpBody,.wp .rp .rpQuick {gap:10px}
+.wp .rp .rpQuick .memoList {margin-top:3px}
+@media(max-width:460px){
+ .wp .rp .rpTabs {gap:4px}
+ .wp .rp .rpTabs button,.wp .rp .memoList button,.wp .rp .memoEntry button {padding:7px 8px;font-size:13px}
+ .wp .rp .rpTabs .rpLearn svg {display:none}
+ .wp .rp .memoItem {padding:9px;gap:6px}
+ .wp .rp .memoItem .rpActions {gap:5px}
+ .wp .rp .memoEntry {gap:5px}
+ .wp .rp .memoEntry small {font-size:12px}
+ .wp .rp .rpQuick .memoSelect select {padding:6px 4px;font-size:14px}
+}
+
+.wp .rp .rpDraft {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted-foreground)}
+.wp .rp .rpDraft span {flex:1;min-width:96px}
+.wp .rp .rpDraft button {font-size:13px;padding:6px 10px}
+.wp .rp .rpRecheck {background:var(--wash);border-left:3px solid currentColor;border-radius:8px;padding:12px;line-height:1.55}
+.wp .rp .rpRecheck button {justify-self:start;background:var(--card);color:var(--jade);height:auto;white-space:normal}

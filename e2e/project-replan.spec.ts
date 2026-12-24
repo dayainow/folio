@@ -218,3 +218,146 @@ test("practice is isolated from the real WBS and the unfinished form",async({pag
   await button(page,"닫기").click();
   await expect(page.locator(".wpTable")).not.toContainText("연습으로만 등록");
 });
+
+test("notes stay out of WBS until linked or applied, across reloads and undo",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  const start=async()=>{
+    await page.goto("/projects");
+    await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+    await page.locator(".rpTrigger").click();
+  };
+  await start();
+  const d=page.getByRole("dialog",{name:"기획 변경",exact:true});
+  const input=d.getByLabel("새 업무 이름");
+  const count=await page.locator(".wpWbsTitle button[id]").count();
+  const add=async(text:string)=>{
+    await input.fill(text);
+    await button(page,"메모로 저장").click();
+  };
+  await add("검수 추가 여부");
+  await expect(input).toHaveValue("");
+  await add("검수  추가 여부");
+  await expect(d.getByRole("alert")).toContainText("이미");
+  await start();
+  await expect(d.locator(".memoItem")).toHaveCount(1);
+  await button(page,"기존 업무에 연결").click();
+  await d.getByLabel("연결할 업무").fill("#6");
+  await d.locator(".memoMatches button").first().click();
+  await button(page,"처리한 메모 1").click();
+  await expect(d.locator(".memoTask")).toContainText("#6");
+  expect(await d.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await start();
+  await button(page,"처리한 메모 1").click();
+  await expect(d.locator(".memoTask")).toContainText("#6");
+  await button(page,"미결로 되돌리기").click();
+  await button(page,"확인 끝").click();
+  await add("태블릿 검수");
+  await expect(page.locator(".wpWbsTitle button[id]")).toHaveCount(count);
+  await button(page,"새 업무로 검토").click();
+  await button(page,"최종 검토").click();
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await expect(page.locator(".wpTable")).toContainText("태블릿 검수");
+  await page.locator(".wpUndo").click();
+  await expect(page.locator(".wpTable")).not.toContainText("태블릿 검수");
+  await start();
+  await expect(d.locator(".memoItem")).toContainText("태블릿 검수");
+});
+
+async function openPlan(page:Page){
+  await page.goto("/projects");
+  await expect(page.locator(".piePlot strong")).toHaveText("10");
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await page.locator(".rpTrigger").click();
+  return page.getByRole("dialog",{name:"기획 변경",exact:true});
+}
+
+test("continue one line and a table independently, clear only the intended draft",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  const d=await openPlan(page);
+  const note=d.getByLabel("새 업무 이름");
+  await note.fill("메신저 요청 한 줄");
+  await page.keyboard.press("Escape");
+  await page.locator(".rpTrigger").click();
+  await expect(note).toHaveValue("메신저 요청 한 줄");
+  await button(page,"여러 건 · 표와 파일").click();
+  await d.getByLabel("요청 출처").fill("통화");
+  await d.getByLabel("변경 사유").fill("고객 요청");
+  const text="#6|모바일 검수 변경\n+|기기 추가 검수";
+  await d.locator("textarea").fill(text);
+  await openPlan(page);
+  await expect(d.locator("textarea")).toHaveValue(text);
+  await button(page,"변경표 읽기").click();
+  await d.locator(".rpRow").last().getByRole("checkbox",{name:/신규/}).uncheck();
+  await d.getByLabel("가용 인원").fill("4");
+  await button(page,"최종 검토").click();
+  await button(page,"닫기").click();
+  await openPlan(page);
+  await expect(d.getByLabel("요청 출처")).toHaveValue("통화");
+  await expect(d.getByLabel("가용 인원")).toHaveValue("4");
+  await expect(d.locator(".rpRow").last().getByRole("checkbox",{name:/신규/})).not.toBeChecked();
+  await expect(button(page,"선택한 변경을 초안에 반영")).toHaveCount(0);
+  await button(page,"초안 지우기").click();
+  await button(page,"취소").click();
+  await expect(d.locator(".rpRow")).toHaveCount(2);
+  await button(page,"초안 지우기").click();
+  await button(page,"지우기").click();
+  await expect(d.locator(".rpRow")).toHaveCount(0);
+  await openPlan(page);
+  await expect(note).toHaveValue("메신저 요청 한 줄");
+  await button(page,"메모로 저장").click();
+  await openPlan(page);
+  await expect(note).toHaveValue("");
+  await expect(d.locator(".memoItem")).toHaveCount(1);
+});
+
+test("another tab cannot see my input and a changed task requires a fresh review",async({page,context})=>{
+  const d=await openPlan(page);
+  const edit=async(p:Page,value:string)=>{
+    const form=p.locator("dialog.rp[open]");
+    await form.getByLabel("무엇을 바꾸나요?").selectOption("#6");
+    await form.getByLabel("변경 이유").fill("모바일 검수");
+    await button(p,"다음").click();
+    await form.getByLabel("시간",{exact:true}).fill(value);
+    await button(p,"최종 검토").click();
+  };
+  await edit(page,"12");
+  const other=await context.newPage();
+  const theirs=await openPlan(other);
+  await expect(theirs.locator(".rpDraft")).toHaveCount(0);
+  await edit(other,"10");
+  await button(other,"선택한 변경을 초안에 반영").click();
+  await expect(theirs).toBeHidden();
+  await other.close();
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await expect(d.getByRole("alert")).toContainText("저장하지 못했습니다");
+  await openPlan(page);
+  await expect(d.locator(".rpRecheck")).toContainText("8h → 10h · 내 입력 12h");
+  await expect(button(page,"최종 검토")).toBeDisabled();
+  await button(page,"입력 유지하고 다시 검토").click();
+  await expect(d.getByLabel("시간",{exact:true})).toHaveValue("12");
+  await button(page,"최종 검토").click();
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await expect(d).toBeHidden();
+  await openPlan(page);
+  await expect(d.locator(".rpDraft")).toHaveCount(0);
+});
+
+test("blocked session storage still allows reopening a draft before reload",async({page})=>{
+  await page.addInitScript(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key.includes("plan-input:"))throw new DOMException("Denied","QuotaExceededError");
+      return write.call(this,key,value);
+    };
+  });
+  const d=await openPlan(page);
+  const input=d.getByLabel("새 업무 이름");
+  await input.fill("저장 제한 확인");
+  await expect(d.locator(".rpDraft")).toContainText("새로고침하면 사라집니다");
+  await button(page,"닫기").click();
+  await page.locator(".rpTrigger").click();
+  await expect(input).toHaveValue("저장 제한 확인");
+  await button(page,"초안 지우기").click();
+  await button(page,"지우기").click();
+  await expect(input).toHaveValue("");
+});

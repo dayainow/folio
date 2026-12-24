@@ -1,0 +1,34 @@
+import {afterEach, expect,it} from "vitest";
+import {editMemos} from "./memo-store";
+import {addProject,readWorkspace,withMemos,writeChange} from "./project-workspace";
+const key="memo-test:";
+afterEach(()=>localStorage.clear());
+
+it("isolates project notes, guards stale tabs, retains the legacy no-note format",()=>{
+  localStorage.setItem(key+"drafts","{}");
+  const before=readWorkspace(key);
+  const memos=editMemos([],{action:"add",text:" Check export "},false);
+  const saved=withMemos(before,memos);
+  expect(writeChange(key,before,saved)).toBe(true);
+  expect(readWorkspace(key).memos).toEqual(memos);
+  expect(writeChange(key,before,saved)).toBe(false);
+  expect(()=>editMemos(memos,{action:"add",text:"CHECK   export"},false)).toThrow();
+  const next=addProject(saved,"Separate",[]);
+  expect(next.projects[0].memos).toBeUndefined();
+  const local=withMemos(next,editMemos([],{action:"add",text:"Other"},true));
+  expect(writeChange(key,saved,local)).toBe(true);
+  const loaded=readWorkspace(key);
+  expect(loaded.projects[0].memos?.[0].text).toBe("Other");
+  expect(loaded.memos?.[0].text).toBe("Check export");
+  expect(writeChange(key,local,saved)).toBe(true);
+  expect(writeChange(key,saved,before)).toBe(true);
+  expect(localStorage.getItem(key+"drafts")).toBe("{}");
+});
+it("does not overwrite a damaged store",()=>{
+  const bad=JSON.stringify({format:"notes-v1",drafts:{},memos:[{}]});
+  localStorage.setItem(key+"drafts",bad);
+  const view=readWorkspace(key);
+  expect(view.damagedDrafts).toBe(true);
+  expect(()=>writeChange(key,view,withMemos(view,[]))).toThrow();
+  expect(localStorage.getItem(key+"drafts")).toEqual(bad);
+});
