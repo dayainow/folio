@@ -28,6 +28,12 @@ describe('meeting action proposals', () => {
     }
   })
 
+  it('skips blank and repeated titles edited in the same approval', () => {
+    const item = extractActionItemsLocal('TODO: Review API')[0]!
+    const edited = [item, { ...item, id: 'b', title: '  review api ' }, { ...item, id: 'c', title: '  ' }]
+    expect(proposalsToTasks(edited, []).map((task) => task.title)).toEqual(['Review API'])
+  })
+
   it('creates tasks only after explicit conversion and skips duplicate titles', () => {
     const proposal = extractActionItemsLocal('TODO: API 문서 갱신하기', new Date('2026-08-14T00:00:00.000Z'))[0]!
     expect(proposalsToTasks([proposal], [], new Date('2026-08-14T00:00:00.000Z'))).toMatchObject([

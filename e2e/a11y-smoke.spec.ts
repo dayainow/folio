@@ -12,10 +12,11 @@ test.describe('Folio a11y smoke (P55)', () => {
   })
 
   test('keyboard can open search with Ctrl/Meta+K', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('welcome_seen', '1'))
     await page.goto('/')
+    await expect(page.getByRole('button', { name: /통합 검색 열기|Open search/i })).toBeVisible()
     await page.keyboard.press('ControlOrMeta+K')
-    const search = page.getByRole('searchbox').or(page.getByPlaceholder(/검색|Search|検索/i))
-    await expect(search.first()).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('dialog').getByPlaceholder(/명령 검색/)).toBeFocused()
   })
 
   test('theme and contrast controls exist in sidebar footer area', async ({ page }) => {

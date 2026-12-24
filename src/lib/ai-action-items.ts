@@ -123,7 +123,12 @@ export function proposalsToTasks(
 ): Task[] {
   const existingTitles = new Set(existing.map((task) => task.title.trim().toLowerCase()))
   const createdAt = now.toISOString()
-  return proposals.filter((proposal) => !existingTitles.has(proposal.title.trim().toLowerCase())).map((proposal) => ({
+  return proposals.filter((proposal) => {
+    const title = proposal.title.trim().toLowerCase()
+    if (!title || existingTitles.has(title)) return false
+    existingTitles.add(title)
+    return true
+  }).map((proposal) => ({
     id: `${proposal.id}-${now.getTime()}`,
     title: proposal.title.trim(),
     description: [proposal.description, `근거: ${proposal.evidence}`, proposal.assignee ? `담당: ${proposal.assignee}` : ''].filter(Boolean).join('\n'),
