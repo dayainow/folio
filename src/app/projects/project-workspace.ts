@@ -70,12 +70,17 @@ export function addProject(workspace: Workspace, name: string, tasks: Task[], ba
     const dates: Baseline["dates"] = {};
     // Keep deleted baseline rows distinct from new tasks, even for empty projects.
     let removed = copies[0]?.id ?? -Date.now();
-    for (const [key, value] of Object.entries(baseline.dates)) {
-      const localId = ids.get(Number(key)) ?? --removed;
-      dates[localId] = { ...value };
-      if (project.teamIds) project.teamIds[localId] = Number(key);
+    function remap(key:string){
+      const old=Number(key);
+      const local=ids.get(old) ?? --removed;
+      ids.set(old,local);
+      if(project.teamIds)project.teamIds[local]=old;
+      return local;
     }
+    for(const [key,value] of Object.entries(baseline.dates)) dates[remap(key)]={...value};
     project.baseline = { savedAt: baseline.savedAt, dates };
+    if(baseline.origin) project.baseline.origin={at:baseline.origin.at,
+      rows:Object.fromEntries(Object.entries(baseline.origin.rows).map(([key,p])=>[remap(key),p]))};
   }
   return { ...workspace, activeId: id, projects: [...workspace.projects, project] };
 }

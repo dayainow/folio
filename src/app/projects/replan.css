@@ -1,0 +1,78 @@
+.wp .rpTrigger { color:var(--jade); background:var(--wash); padding:8px 12px; border:1px solid var(--border); border-radius:9px; white-space:nowrap; font-weight:600; }
+.wp .rpNotice {font-size:13px; color:var(--jade)}
+.wp dialog.rp { width:min(940px,96vw); max-width:96vw; max-height:92dvh; padding:0; margin:auto; border:1px solid var(--border); border-radius:18px; color:var(--foreground); background:var(--card); font-size:14px; }
+.wp dialog.rp[open] { display:flex; flex-direction:column; }
+.wp .rp::backdrop {background:#071a2c75}
+.wp .rp .rpHead,.wp .rp footer {position:static; display:flex; flex:none; align-items:center; justify-content:space-between; padding:12px 20px; background:var(--card); border-block:1px solid var(--border); height:auto; min-height:0}
+.wp .rp .rpHead strong {font-size:19px}
+.wp .rp .rpBody {display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:18px 20px; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere}
+.wp .rp :is(fieldset,section) {display:grid; min-width:0; gap:10px; padding:0; margin:0; border:0}
+.wp .rp .rpRow,.wp .rpCompare>div {border-radius:12px; padding:14px; border:1px solid var(--border); background:var(--wash)}
+.wp .rp .rpRow[data-active=false] {background:var(--card); color:var(--muted-foreground)}
+.wp .rp :is(label,.rpCompare>div) {display:grid; min-width:0; gap:6px; margin:0; align-content:start; font-size:13px}
+.wp .rp :is(input:not([type=checkbox]),textarea,select) {display:block; width:100%; min-width:0; padding:8px; font-size:14px; color:var(--foreground); background:var(--card); border:1px solid var(--border); border-radius:7px}
+.wp .rp textarea {resize:vertical}
+.wp .rp .rpActions,.wp .rpActions label {display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.wp .rpActions input[list=rpTasks] {max-width:144px}
+.wp .rp input[type=checkbox] {width:18px; height:18px; accent-color:var(--jade)}
+.wp .rp :is(button,.rpFile) {padding:8px 12px; font-size:14px; border-radius:8px; border:1px solid var(--border); cursor:pointer; min-height:38px}
+.wp .rp button:disabled {opacity:.5; cursor:default}
+.wp .rp .rpFile {position:relative; overflow:hidden}
+.wp .rp .rpFile:focus-within {outline:2px solid var(--jade)}
+.wp .rp .rpFile input {position:absolute; inset:0; opacity:0; cursor:pointer}
+.wp .rpPair,.wp .rpCompare,.wp .rpFields {display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
+.wp .rpCompare,.wp .rpFields {grid-template-columns:repeat(3,minmax(0,1fr))}
+.wp .rpCompare strong {font-size:21px; color:var(--jade)}
+.wp .rp .rpIssue,.wp .rp [role=alert] {color:light-dark(#9b3a18,#ffc6a4)}
+.wp .rp small {font-size:13px; color:var(--muted-foreground)}
+.wp .rp p {margin:0; padding:0; background:transparent}
+.wp .rp summary {cursor:pointer; color:var(--jade)}
+@media(max-width:620px){
+ .wp .rp .rpBody,.wp .rp .rpHead,.wp .rp footer {padding:12px}
+ .wp .rpPair,.wp .rpCompare,.wp .rpFields {grid-template-columns:minmax(0,1fr)}
+ .wp .rp :is(button,.rpFile) {min-height:44px}
+ .wp .rp .rpActions label {flex-wrap:wrap}
+}
+.wp dialog.rp .rpHead strong { display:block; }
+.wp button.closureTrigger {padding:8px 12px; border:1px solid var(--border); border-radius:9px; white-space:nowrap; font-weight:600}
+.wp dialog.closure {width:min(680px,96vw)}
+.wp .closure .rpActions button[aria-pressed=true] {background:var(--jade);color:white}
+.wp .closure .rpRow button {text-align:left;white-space:normal;overflow-wrap:anywhere;height:auto;font-weight:600;color:var(--jade);background:var(--card)}
+.wp .closure .rpRow {gap:6px}
+.wp .historyPlan details {border:1px solid var(--border);padding:12px;border-radius:10px;min-width:0}
+.wp .historyPlan summary {font-weight:600;white-space:normal;line-height:1.6}
+.wp .historyPlan details .rpRow {margin-top:8px}
+.wp .historyPlan .rpCompare>div {min-width:0;font-size:13px}
+.wp .historyPlan details[open]>summary {margin-bottom:12px}
+.wp .historyPlan details small {display:block;margin:10px 0}
+.wp .historyPlan textarea {margin:10px 0;line-height:1.55;resize:vertical}
+.wp .historyPlan .rpActions button {white-space:normal;height:auto}
+.wp .rp .rpTabs button[aria-pressed=true] {background:var(--jade);color:white}
+.wp .rp .rpGuide {padding:10px 12px;border-radius:10px;background:var(--wash);line-height:1.6}
+.wp .rp .rpGuide ol {padding-left:22px;margin:8px 0}
+.wp .rp .rpGuide li {margin-bottom:6px}
+.wp .rp .rpQuick {gap:16px}
+.wp .rp .rpQuick :is(select,input){font-size:16px;min-height:44px;max-width:100%}
+.wp dialog.rp:has(.rpQuick) {width:min(580px,96vw)}
+.wp .rp .rpOptional summary {line-height:1.6;white-space:normal;overflow-wrap:anywhere}
+.wp .rp .rpOptional[open] summary {margin-bottom:10px}
+.wp .rp .rpOptional[open]>*+* {margin-top:10px}
+.wp .rp .rpQuick {align-content:start}
+.wp dialog.rp:has(.rpQuick) .rpBody {align-content:start;grid-auto-rows:max-content}
+.wp button.rpLearn {display:inline-flex;gap:6px;align-items:center;justify-content:center;color:var(--jade);border:1px solid var(--border);border-radius:9px;background:var(--card);font-weight:600;padding:8px 12px;white-space:nowrap}
+.wp dialog.rpPractice {width:min(530px,96vw);line-height:1.55}
+.wp .rpPractice .rpBody {align-content:start;grid-auto-rows:max-content}
+.wp .rpPractice .rpHead strong {font-size:17px}
+.wp .rpPractice .rpTrack {display:flex;gap:5px}
+.wp .rpPractice .rpTrack i {height:4px;background:var(--border);border-radius:3px;flex:1}
+.wp .rpPractice .rpTrack i[data-on=true] {background:var(--jade)}
+.wp .rpPractice h2 {display:block;margin:0;font-size:19px;line-height:1.4;white-space:normal;outline:none}
+.wp .rpPractice h2 small {color:var(--jade);margin-right:6px}
+.wp .rpPractice input:not([type=checkbox]) {font-size:16px}
+.wp .rpPractice button {height:auto;white-space:normal}
+.wp .rpPractice .rpHead button {flex-shrink:0}
+.wp .rpPractice .rpRow {gap:4px}
+.wp dialog.rp.rpPractice {height:fit-content;min-height:0;max-height:92dvh}
+.wp .rpPractice .rpBody {min-height:0}
+.wp .rpPractice .rpHead {gap:8px}
+.wp .rpPractice .rpActions button {min-height:42px}

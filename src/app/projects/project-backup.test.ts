@@ -207,3 +207,43 @@ it("keeps the same shared IDs for renamed rows, links and deleted baseline entri
   const renamed = restored.tasks.map((task, index) => index ? task : { ...task, title: "Changed" });
   expect(revisionChanges(copy.tasks, renamed).changed).toEqual([{before: copy.tasks[0], after: renamed[0]}]);
 });
+
+import {freezePlan,point} from "./plan-history";
+it("preserves the first plan and request across a restored copy with changed IDs",()=>{
+  const copy=sample();
+  const at=new Date().toISOString();
+  const task=copy.tasks[2];
+  const origin=freezePlan([...copy.tasks,{...task,id:-90} ],at);
+  copy.baseline!.origin=origin;
+  const before={start:task.start,end:task.end};
+  task.decisions=[{at,note:"REQ-2",before,after:before,revision:{source:"REQ-2",reason:"test",before:null,after:point(task)}}];
+  const restored=decodeBackup(encodeBackup(copy)).project;
+  const local=activeProject(addProject(readWorkspace(key),"test",restored.tasks,restored.baseline,"team"))!;
+  const shared=sharedCopy({name:"test",tasks:Object.values(local.drafts),baseline:local.baseline!},local.teamIds);
+  expect(shared.baseline!.origin).toEqual(origin);
+  expect(shared.tasks.find(t=>t.id===task.id)?.decisions).toEqual(task.decisions);
+  expect(()=>encodeBackup({...copy,baseline:{...copy.baseline!,origin:{...origin,at:"bad"}}})).toThrow();
+});
+
+it("keeps repeated hold and resume decisions through two restores and a removed baseline task",()=>{
+  const copy=sample();
+  const task=copy.tasks[2];
+  const original={...task,status:"Backlog",effort:"PT8H"};
+  const removed={...task,status:"Backlog",id:-90,title:"removed"};
+  const at="2026-12-24T00:00:00.000Z";
+  copy.baseline!.origin=freezePlan([original,removed],at);
+  const dates={start:task.start,end:task.end};
+  const points=[point(original),point(task),point({...original,effort:"PT12H"})];
+  task.status="Backlog";task.effort="PT12H";
+  task.decisions=[0,1].map(i=>({at:new Date(Date.parse(at)+i*1000).toISOString(),note:"decision "+i,before:dates,after:dates,
+    revision:{expected:1,source:"Meeting "+i,reason:"scope",before:points[i],after:points[i+1]}}));
+  let round=copy;
+  for(let n=0;n<2;n++){
+    const saved=decodeBackup(encodeBackup(round)).project;
+    const local=activeProject(addProject(readWorkspace(key),"test",saved.tasks,saved.baseline,"team"))!;
+    round=sharedCopy({name:"test",tasks:Object.values(local.drafts),baseline:local.baseline!},local.teamIds);
+    expect(round.baseline!.origin).toEqual(copy.baseline!.origin);
+    expect(round.tasks.find(t=>t.id===task.id)?.decisions).toEqual(task.decisions);
+    expect(round.tasks.some(t=>t.id===-90)).toBe(false);
+  }
+});

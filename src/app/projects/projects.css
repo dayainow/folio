@@ -1881,6 +1881,10 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wp .wpViewTitle .wpBackup { width:44px; padding:0; font-size:0; gap:0; justify-content:center; }
 }
 
+@media (max-width: 359px) {
+  .wp .wpViewTitle:has(> .rpLearn) h1 > svg { display:none; }
+}
+
 /* Leave room for the first row when a phone uses wider fallback fonts. */
 @media (max-width: 480px) {
   .wp .wpContent:has(.wpWbs) .wpRollup {
