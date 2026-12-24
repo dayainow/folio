@@ -2,6 +2,7 @@ import type { Task } from "./model";
 
 export type Dates = Pick<Task, "start" | "end">;
 export type Baseline = {
+  origin?: import("./plan-history").Origin;
   savedAt: string;
   dates: Record<number, Dates>;
 };

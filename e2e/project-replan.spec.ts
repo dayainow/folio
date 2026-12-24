@@ -1,0 +1,220 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
+import JSZip from "jszip";
+
+test.use({locale:"ko-KR"});
+const button=(p:Page,name:string)=>p.getByRole("button",{name,exact:true});
+async function revise(p:Page) {
+  await p.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await button(p,"기획 변경").click();
+  const d=p.getByRole("dialog",{name:"기획 변경",exact:true});
+  await button(p,"여러 건 · 표와 파일").click();
+  await d.getByLabel("요청 출처").fill("REQ-17");
+  await d.getByLabel("변경 사유").fill("검수 확대");
+  await d.locator("input[type=file]").setInputFiles({name:"plan.csv",mimeType:"text/csv",buffer:Buffer.from(
+    "대상,업무명,담당자,시작일,종료일,시간,산출물,조치\n#6,검수 범위 변경,준,2027-01-10,2027-01-12,12,검수표,\n+,신규 검수,준,2027-01-13,2027-01-14,8,결과서,\n#7,,,,,,,보류")});
+  await button(p,"변경표 읽기").click();
+  await expect(d.locator(".rpRow")).toHaveCount(3);
+  await expect(d).toContainText("3건 선택");
+  await button(p,"신규 선택 해제").click();
+  await expect(d).toContainText("2건 선택");
+  await d.locator(".rpRow").nth(1).locator("input[type=checkbox]").first().check();
+  await button(p,"최종 검토").click();
+  await expect(d).toContainText("잔여 공수");
+  expect(await d.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await button(p,"선택한 변경을 초안에 반영").click();
+  await expect(d).toBeHidden();
+  await expect(p.locator(".wpTable")).toContainText("신규 검수");
+  await expect(p.locator(".wpTable")).toContainText("검수 범위 변경");
+}
+test("revise a plan in one undoable WBS operation",async({page})=>{
+  await page.goto("/projects");
+  await revise(page);
+  await page.locator(".wpUndo").click();
+  await expect(page.locator(".wpTable")).not.toContainText("신규 검수");
+  await page.locator(".wpRedo").click();
+  await page.reload();
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await expect(page.locator(".wpTable")).toContainText("신규 검수");
+});
+test("offline revision at 320px",async({page})=>{
+  const dir=await mkdtemp(join(tmpdir(),"folio-replan-"));
+  try{
+    const zip=await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path=join(dir,"Folio.html");
+    await writeFile(path,await zip.file("Folio.html")!.async("nodebuffer"));
+    await page.setViewportSize({width:320,height:680});
+    await page.goto(pathToFileURL(path).href);
+    await revise(page);
+  }finally{await rm(dir,{force:true,recursive:true});}
+});
+test("a published revision stays separate from the recipient's earlier copy",async({browser,baseURL})=>{
+  test.skip(!process.env.FOLIO_QA_KEYS || !baseURL?.startsWith("http://127.0.0.1:"));
+  const keys=JSON.parse(process.env.FOLIO_QA_KEYS!);
+  const a=await browser.newPage({baseURL,locale:"ko-KR"});
+  const b=await browser.newPage({baseURL,locale:"ko-KR"});
+  async function connect(p:Page,key:string){
+    await button(p,"팀 공유").click();
+    await p.getByLabel("개인 키").fill(key);
+    await button(p,"최신본 확인").click();
+  }
+  async function publish(){
+    await connect(a,keys.Sora);
+    await button(a,"전체 업무 공유").click();
+    await expect(a.locator(".teamDialog")).toContainText("공유했습니다");
+    await a.keyboard.press("Escape");
+  }
+  try{
+    await Promise.all([a.goto("/projects"),b.goto("/projects")]);
+    await expect(a.locator(".piePlot strong")).toHaveText("10");
+    await a.locator("aside nav").getByText("WBS",{exact:true}).click();
+    await button(a,"기준 일정 저장").click();
+    await publish();
+    await connect(b,keys.Jun);
+    await button(b,"최신본을 사본으로 열기").click();
+    await revise(a);
+    await expect(b.locator(".wpTable")).not.toContainText("신규 검수");
+    await publish();
+    await connect(b,keys.Jun);
+    await button(b,"최신본을 사본으로 열기").click();
+    await expect(b.locator(".wpTable")).toContainText("신규 검수");
+    await expect(b.locator(".wpTable")).toContainText("동료 변경 · Sora");
+    const snapshots=[];
+    for(const p of [a,b]){
+      await button(p,"변경 이력").click();
+      const history=p.getByRole("dialog",{name:"변경 이력"});
+      await expect(history).toContainText("첫 기준 저장일");
+      await history.locator("summary").filter({hasText:"REQ-17"}).click();
+      await expect(history).toContainText("신규 검수");
+      await history.locator("summary").filter({hasText:"업무별 차이"}).click();
+      snapshots.push(await history.locator(".rpBody").innerText());
+    }
+    expect(snapshots[1].split("첫 기준 저장일")[1]).toEqual(snapshots[0].split("첫 기준 저장일")[1]);
+  }finally{await a.close();await b.close();}
+});
+
+test("check results by owner and download only the filtered tasks",async({page})=>{
+  await page.goto("/projects");
+  await revise(page);
+  await page.setViewportSize({width:320,height:740});
+  await button(page,"종료 점검").click();
+  const d=page.locator("dialog.closure");
+  await d.getByRole("button",{name:/결과 미기록/}).click();
+  await d.locator("select").selectOption({label:"준"});
+  await expect(d).toContainText("예정 산출물 · 결과서");
+  expect(await d.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const event=page.waitForEvent("download");
+  await button(page,"담당자별 목록 저장").click();
+  const file=await event;
+  const report=await readFile(await file.path(),"utf8");
+  expect(report).toContain("신규 검수");
+  expect(report).toContain("결과 — 미기록");
+  expect(report).not.toContain("#7 ");
+  await d.getByRole("button",{name:/신규 검수/}).click();
+  await expect(d).toBeHidden();
+  await expect(page.getByLabel("완료 메모·결과물 링크 (선택)")).toBeVisible();
+});
+
+test("first comparison survives replacing schedule dates, reload, search and reopening details",async({page})=>{
+  await page.goto("/projects");
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await button(page,"기준 일정 저장").click();
+  await revise(page);
+  page.once("dialog",d=>d.accept());
+  await button(page,"기준 교체").click();
+  await page.reload();
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await button(page,"변경 이력").click();
+  const d=page.getByRole("dialog",{name:"변경 이력"});
+  await expect(d).toContainText("업무별 차이 · 3");
+  await d.getByRole("searchbox").fill("unmatched");
+  await expect(d).toContainText("해당하는 요청이 없습니다");
+  await d.getByText("변경 영향 보고서",{exact:true}).click();
+  const summary=await d.locator("textarea").inputValue();
+  expect(summary).not.toMatch(/REQ-17|검수 확대|신규 검수/);
+  await d.getByLabel("보고 대상").selectOption("internal");
+  await d.getByLabel("보고 범위").selectOption("matching");
+  await expect(d.locator("textarea")).not.toHaveValue(/REQ-17|계획 공수|마지막 예정일/);
+  await d.getByLabel("보고 범위").selectOption("all");
+  const preview=await d.locator("textarea").inputValue();
+  const popup=page.waitForEvent("popup");
+  await button(page,"인쇄 / PDF 미리보기").click();
+  const print=await popup;
+  await expect(print.locator("article")).toContainText("REQ-17");
+  await expect(print.locator("article")).toContainText("검수 확대");
+  await print.close();
+  expect(preview).toContain("REQ-17 · 검수 확대");
+  const download=page.waitForEvent("download");
+  await button(page,"TXT 저장").click();
+  const file=await download;
+  expect((await readFile(await file.path(),"utf8")).replace(/^\uFEFF/,"")).toEqual(preview);
+  await d.getByRole("searchbox").fill("검수 확대");
+  await d.locator("summary").filter({hasText:"REQ-17"}).click();
+  await expect(d).toContainText("+8h");
+  await d.getByRole("button",{name:/#6 수정/}).click();
+  await expect(page.getByLabel("완료 메모·결과물 링크 (선택)")).toBeVisible();
+});
+
+test("one change without a meeting, then change only the estimate",async({page})=>{
+  await page.goto("/projects");
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await button(page,"기획 변경").click();
+  const d=page.getByRole("dialog",{name:"기획 변경",exact:true});
+  await d.locator(".rpGuide summary").click();
+  await expect(d).toContainText("바뀐 일이 없으면");
+  await d.getByLabel("새 업무 이름").fill("사용 안내 문구 검수");
+  await d.getByLabel("새 업무 이름").press("Enter");
+  await expect(d.getByLabel("요청 출처")).toHaveValue("직접 입력");
+  await expect(d.getByLabel("변경 사유")).toHaveValue("사용 안내 문구 검수");
+  await button(page,"최종 검토").click();
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await expect(page.locator(".wpTable")).toContainText("사용 안내 문구 검수");
+  await button(page,"기획 변경").click();
+  await d.getByLabel("무엇을 바꾸나요?").selectOption("#6");
+  await d.getByLabel("변경 이유").fill("고객 메일로 검수 범위 확대");
+  await button(page,"다음").click();
+  await expect(button(page,"최종 검토")).toBeDisabled();
+  await d.getByLabel("시간",{exact:true}).fill("23");
+  await button(page,"최종 검토").click();
+  await button(page,"선택한 변경을 초안에 반영").click();
+  await button(page,"변경 이력").click();
+  const history=page.getByRole("dialog",{name:"변경 이력"});
+  await expect(history.locator("summary").filter({hasText:"고객 메일"})).toContainText("+15h");
+});
+
+test("practice is isolated from the real WBS and the unfinished form",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto("/projects?tutorial=plan");
+  const guide=page.getByRole("dialog",{name:"기획 변경 튜토리얼"});
+  await expect(button(page,"튜토리얼")).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await button(page,"튜토리얼").click();
+  await expect(guide).toBeVisible();
+  await button(page,"기존 업무 수정").click();
+  await button(page,"예시 채우기").click();
+  await button(page,"다음").click();
+  await guide.getByLabel("시간").fill("4");
+  await button(page,"최종 검토").click();
+  await expect(guide.getByRole("alert")).toContainText("12");
+  await guide.getByLabel("시간").fill("12");
+  await guide.getByLabel("시간").press("Enter");
+  await button(page,"연습 결과 보기").click();
+  await expect(guide).toContainText("+4h");
+  expect(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await button(page,"마치기").click();
+  await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+  await button(page,"기획 변경").click();
+  const real=page.getByRole("dialog",{name:"기획 변경",exact:true});
+  await real.getByLabel("새 업무 이름").fill("작성 중");
+  await real.getByRole("button",{name:"튜토리얼",exact:true}).click();
+  await guide.getByLabel("새 업무 이름").fill("연습으로만 등록");
+  for(const name of ["다음","최종 검토","연습 결과 보기"]) await guide.getByRole("button",{name,exact:true}).click();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(real.getByLabel("새 업무 이름")).toHaveValue("작성 중");
+  await button(page,"닫기").click();
+  await expect(page.locator(".wpTable")).not.toContainText("연습으로만 등록");
+});

@@ -85,7 +85,7 @@ export function BaselinePanel({ comparison, count, preview, change }: {
       <div className="wpBaselineActions">
         {result && (
           <button onClick={() => {
-            if (window.confirm(en ? "Remove this project’s baseline? Task dates will stay the same." : "이 프로젝트의 기준 일정을 삭제할까요? 업무 날짜는 그대로 유지됩니다.")) change(true);
+            if (window.confirm(en ? "Delete the schedule baseline and initial comparison? Tasks and request records stay intact." : "기준 일정과 최초 비교 기준을 삭제할까요? 업무와 요청 이력은 유지됩니다.")) change(true);
           }}>{en ? "Remove baseline" : "기준 삭제"}</button>
         )}
         <button disabled={!count} onClick={() => {

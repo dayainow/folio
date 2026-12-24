@@ -16,6 +16,10 @@ Seven views share one project. Try the ten-task sample in English or Korean, the
 
 ![Folio dashboard with daily workload, status breakdown, deadline heatmap and task hierarchy](screenshots/projects-dashboard-en.png)
 
+**WBS → Revise plan** lets you compare capacity, deadlines and affected successors before applying selected changes in one undoable edit. Try the [sample change table](demo/replan.tsv) in the demo project. Publish separately to share with your team.
+
+Choose **Tutorial** to practice adding or editing a task. Practice changes are never saved.
+
 ## Check delays and team changes
 
 In WBS, **Overdue** shows unfinished tasks past their end date in your local calendar. **Waiting on predecessors** lists unfinished tasks with open dependencies. The row shows which WBS numbers are still open. Both filters work offline.

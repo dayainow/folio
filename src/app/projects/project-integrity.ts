@@ -24,9 +24,26 @@ function dates(row: Record<string, unknown>) {
   return day(row.start) && day(row.end) && (!row.start || !row.end || row.start <= row.end);
 }
 
+function validPoint(p:unknown) {
+  return record(p) && Object.keys(p).length===6 && typeof p.title==="string" &&
+    typeof p.owner==="string" && typeof p.effort==="string" && typeof p.held==="boolean" && dates(p);
+}
+function validOrigin(value:unknown){
+  return record(value) && Object.keys(value).length===2 && timestamp(value.at) && record(value.rows) &&
+    Object.keys(value.rows).length<=5000 && Object.entries(value.rows).every(([key,p])=>
+      validId(Number(key)) && String(Number(key))===key && validPoint(p));
+}
+function validRevision(value:unknown){
+  return record(value) && (value.expected===undefined ? Object.keys(value).length===4 :
+    Object.keys(value).length===5 && typeof value.expected==="number" && Number.isInteger(value.expected) && value.expected>0 && value.expected<=100) &&
+    typeof value.source==="string" && !!value.source.trim() && value.source.length<=80 &&
+    typeof value.reason==="string" && !!value.reason.trim() && value.reason.length<=120 &&
+    (value.before===null || validPoint(value.before)) && validPoint(value.after);
+}
+
 export function validBaseline(value: unknown): value is Baseline {
   return record(value) && timestamp(value.savedAt) && record(value.dates) &&
-    Object.keys(value).length === 2 && Object.entries(value.dates).every(([key, range]) =>
+    (value.origin===undefined ? Object.keys(value).length===2 : Object.keys(value).length===3 && validOrigin(value.origin)) && Object.entries(value.dates).every(([key, range]) =>
       validId(Number(key)) && String(Number(key)) === key && record(range) &&
       Object.keys(range).length === 2 && dates(range));
 }
@@ -56,7 +73,7 @@ export function validTask(value: unknown): value is Task {
     (value.outcome === undefined || (typeof value.outcome === "string" && value.outcome.length <= 1000)) &&
     (value.decisions === undefined ||
     (Array.isArray(value.decisions) && value.decisions.every(item =>
-      record(item) && Object.keys(item).length === 4 && timestamp(item.at) &&
+      record(item) && (item.revision===undefined ? Object.keys(item).length===4 : Object.keys(item).length===5 && validRevision(item.revision)) && timestamp(item.at) &&
       typeof item.note === "string" && item.note.trim() && item.note.length <= 300 &&
       record(item.before) && Object.keys(item.before).length === 2 && dates(item.before) &&
       record(item.after) && Object.keys(item.after).length === 2 && dates(item.after)))) &&

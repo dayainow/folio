@@ -13,6 +13,8 @@ export function sharedCopy(copy: ProjectCopy, ids?: Record<number, number>): Pro
   }));
   const baseline = copy.baseline && {
     ...copy.baseline,
+    ...(copy.baseline.origin && {origin:{at:copy.baseline.origin.at,
+      rows:Object.fromEntries(Object.entries(copy.baseline.origin.rows).map(([key,p])=>[id(Number(key)),p]))}}),
     dates: Object.fromEntries(Object.entries(copy.baseline.dates).map(([key, dates]) => [id(Number(key)), dates])),
   };
   return { ...copy, tasks, baseline };

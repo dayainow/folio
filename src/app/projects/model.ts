@@ -1,4 +1,5 @@
 export type Decision = {
+  revision?: import("./plan-history").Delta & {expected?:number; source:string; reason:string};
   at: string; note: string;
   before: { start: string; end: string };
   after: { start: string; end: string };

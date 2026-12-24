@@ -52,7 +52,7 @@ export function autoMap(header: string[]) {
     ]),
   ) as Mapping;
 }
-function dateValue(value: string, excel: boolean, use1904: boolean) {
+export function dateValue(value: string, excel: boolean, use1904: boolean) {
   if (!value) return "";
   if (excel && /^\d+(\.\d+)?$/.test(value)) {
     const n = Math.floor(Number(value));

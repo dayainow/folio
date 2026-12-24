@@ -1,4 +1,10 @@
 "use client";
+import { PublicHistory } from "./public-history";
+import { freezePlan, point } from "./plan-history";
+import { ClosureButton } from "./closure";
+import { PlanTutorial } from "./plan-tutorial";
+import { ReplanButton } from "./replan-panel";
+import { readFile as readChangeFile } from "./import-file";
 import { Circle, CircleCheck } from "lucide-react";
 import { ProgressCell } from "./progress-cell";
 import { percent, recordProgress, setPercent, setStatus as moveStatus, summarize } from "./task-progress";
@@ -70,7 +76,7 @@ import { weeklyWorkload, type WorkloadState } from "./weekly-workload";
 import { sampleText } from "./sample-text";
 import { TemplatePicker } from "./template-picker";
 import { ImportButton } from "./task-import";
-import { asDrafts, nextDraftId } from "./import-tasks";
+import { asDrafts, nextDraftId, dateValue } from "./import-tasks";
 import { downloadTasks } from "./project-csv";
 import { palette } from "./insights";
 import { PredecessorField, TaskPicker } from "./predecessor-field";
@@ -94,6 +100,7 @@ const icons = [
   MapIcon,
   UsersRound,
 ];
+const statusLabels:Record<string,string>={...statuses,Blocked:"보류"};
 const colors = Object.keys(statuses).map(key => palette[key]);
 const key =
   "folio:" + (process.env.NEXT_PUBLIC_FOLIO_WORKSPACE || "projects") + ":";
@@ -592,7 +599,7 @@ export default function Projects() {
         <i
           style={{ background: colors[groups.indexOf(t.status)] || colors[0] }}
         />
-        {en ? t.status : statuses[t.status] || t.status}
+        {en ? t.status : statusLabels[t.status] || t.status}
       </span>
     );
   }
@@ -606,6 +613,7 @@ export default function Projects() {
   }
   function baselineIds() {
     const reserved = baseline ? Object.keys(baseline.dates).map(Number).filter(Number.isSafeInteger) : [];
+    if (baseline?.origin) reserved.push(...Object.keys(baseline.origin.rows).map(Number));
     if (project?.teamIds) reserved.push(...Object.keys(project.teamIds).map(Number), ...Object.values(project.teamIds));
     return reserved;
   }
@@ -809,6 +817,7 @@ export default function Projects() {
                 case "task": open(target.task); break;
               }
             }} />
+            <PlanTutorial en={en}/>
             {!preview && process.env.NEXT_PUBLIC_FOLIO_TEAM === "1" && <TeamDialog
               current={incomplete || damagedBaseline || workspace.damagedProjects ? null :
                 sharedCopy({ name: project?.name ?? sourceName, tasks: storedRows, baseline: baseline ?? null }, project?.teamIds)}
@@ -901,7 +910,7 @@ export default function Projects() {
               <option value="*">{tr("모든 상태")}</option>
               {groups.map((g) => (
                 <option key={g} value={g}>
-                  {en ? g : statuses[g] || g}
+                  {en ? g : statusLabels[g] || g}
                 </option>
               ))}
             </select>
@@ -928,7 +937,7 @@ export default function Projects() {
               switchScope(scope);
               scopeLabel.current?.focus();
             }}>
-              <span>{[query.trim(), status !== "*" && (en ? status : statuses[status] || status),
+              <span>{[query.trim(), status !== "*" && (en ? status : statusLabels[status] || status),
                 owner !== null && (ownerLabel(owner) || tr("미배정"))].filter(Boolean).join(" · ")}</span>
               {en ? "Clear filters" : "필터 해제"} <X size={15} aria-hidden />
             </button>
@@ -989,7 +998,7 @@ export default function Projects() {
           {(view === 2 || view === 3) && <DecisionLog key={workspace.activeId} tasks={all} en={en} open={open} />}
           {(view === 2 || view === 3) && (project || (data.at && !busy)) && (!!all.length || baseline) && (
             <BaselinePanel comparison={comparison} count={storedRows.length} preview={preview}
-              change={clear => commitEdit(withBaseline(workspace, clear ? null : captureBaseline(storedRows)), { baselineEdit: true })} />
+              change={clear => commitEdit(withBaseline(workspace, clear ? null : {...captureBaseline(storedRows),origin:baseline?.origin??freezePlan(storedRows,new Date().toISOString())}), { baselineEdit: true })} />
           )}
           {!visible.length ? (
             busy ? null : (
@@ -1117,7 +1126,7 @@ export default function Projects() {
                       >
                         <h2>
                           <i style={{ background: colors[i] || colors[0] }} />
-                          {en ? g : statuses[g] || g} <small>{tasks.length}</small>
+                          {en ? g : statusLabels[g] || g} <small>{tasks.length}</small>
                         </h2>
                         {tasks.map((t) => (
                           <button
@@ -1162,6 +1171,41 @@ export default function Projects() {
                         {tr(name as "전체" | "일정 미정" | "미배정" | "일정 변경")} · {count}
                       </button>
                     ))}
+                    <PublicHistory tasks={storedRows} project={project?.name??sourceName} en={en} ids={project?.teamIds}
+                      open={open} baseline={baseline} sample={data.example?data.rows:undefined}/>
+                    <ClosureButton rows={storedRows} sharedIds={project?.teamIds} today={todayKey} en={en}
+                      project={project?.name??sourceName} open={open} evidence={t=>t.outcome??""}/>
+                    <ReplanButton sharedIds={project?.teamIds} rows={storedRows} en={en} today={todayKey} token={String(workspace.activeId)}
+                      links={storedRows.flatMap(t=>t.predecessorIds?.map(from=>({from,to:t.id}))??[])}
+                      blocked={incomplete || workspace.damagedProjects ? (en?"Reload and verify your drafts.":"초안과 프로젝트를 확인하세요."):undefined}
+                      importSheet={async file=>{
+                        const sheets=await readChangeFile(file);
+                        if(sheets.length!==1)throw Error();
+                        const table=sheets[0].read();
+                        const header=table.find(row=>row.some(value=>value.trim()))??[];
+                        const named=header.some(value=>/^(대상|번호|업무번호|target|id|task id)$/i.test(value.trim()));
+                        return table.map(row=>row.map((value,index)=>{
+                          if (/[\t\r\n|]/.test(value)) throw Error();
+                          if(named ? !/^(시작일|종료일|start|end|start date|end date)$/i.test(header[index]?.trim()??"") : index!==3 && index!==4) return value;
+                          return dateValue(value,/\.xlsx$/i.test(file.name),!!sheets[0].use1904)??value;
+                        }).join("\t")).join("\n");
+                      }}
+                      save={async (plan,changes)=>{
+                        const next={...drafts};
+                        let newId=nextDraftId(rawRows,baselineIds());
+                        const at=new Date().toISOString();
+                        for(const {prior,next:task,output,hold} of changes){
+                          const id=prior?.id??newId--;
+                          const before={start:prior?.start??"",end:prior?.end??""};
+                          const after={start:task.start,end:task.end};
+                          const note=[plan.source,plan.reason,plan.deadline,plan.people+(en?" people":"명"),hold?(en?"Hold":"보류"):prior?(en?"Edit":"수정"):(en?"New":"신규")].join(" · ");
+                          const description=output?[task.description,(en?"[Deliverable] ":"[산출물] ")+output].filter(Boolean).join("\n"):task.description;
+                          next[id]={...task,id,description,decisions:[...task.decisions??[],{at,note,before,after,revision:{expected:changes.length,source:plan.source,reason:plan.reason,before:prior?point(prior):null,after:point(task)}}]};
+                        }
+                        if(!commitEdit(withDrafts(workspace,next),{bulkCount:changes.length}))
+                          throw Error(en?"Save failed. Check for changes in another tab.":"저장하지 못했습니다. 다른 탭의 변경을 확인하세요.");
+                        switchScope(-1);
+                      }}/>
                     <button onClick={() => foldRows(all.map((t) => t.id))}>
                       {tr("모두 접기")}
                     </button>
@@ -1266,7 +1310,7 @@ export default function Projects() {
                               onClick={() => save(t.status === "Done" ?
                                 { ...t, ...(t.actual?.previous ?? { status: "Backlog", progress: 0 }) } : moveStatus(t, "Done"))}>
                               {t.status === "Done" ? <CircleCheck size={17} /> : <Circle size={17} />}
-                              {en ? t.status : statuses[t.status] || t.status}
+                              {en ? t.status : statusLabels[t.status] || t.status}
                             </button>}
                           <span>{t.owner || tr("미배정")}</span>
                           <span className="wpPeriod">
@@ -1563,7 +1607,7 @@ export default function Projects() {
                 >
                   {groups.map((g) => (
                     <option key={g} value={g}>
-                      {en ? g : statuses[g] || g}
+                      {en ? g : statusLabels[g] || g}
                     </option>
                   ))}
                 </select>
