@@ -444,3 +444,40 @@ test("edit an existing task from a note, undo the edit and restore the open note
   await button(page,"오늘 확인할 일").click();
   await expect(page.locator(".rpToday .memoItem")).toContainText(reason);
 });
+
+test("follow-up leaves today's list, returns on the chosen day and stays until handled",async({page})=>{
+  await page.setViewportSize({width:320,height:760});
+  const day=(date:string)=>new Date(date+"T12:00:00Z");
+  await page.clock.setFixedTime(day("2026-12-28"));
+  const d=await openPlan(page);
+  const note="검수 결과서 제출 여부";
+  await d.getByLabel("새 업무 이름").fill(note);
+  await button(page,"메모로 저장").click();
+  await button(page,"다시 확인").click();
+  await d.getByLabel("직접 날짜 선택").fill("2026-12-30");
+  await button(page,"날짜 저장").click();
+  await expect(d.locator(".memoDate")).toContainText("2026-12-30");
+  await button(page,"닫기").click();
+  await button(page,"오늘 확인할 일").click();
+  const today=page.locator(".rpToday");
+  await expect(today.locator(".memoItem")).toHaveCount(0);
+  await button(page,"확인 예정 1 · 보기").click();
+  await expect(today.locator(".memoItem")).toContainText(note);
+  await today.locator(".memoDate").click();
+  await button(page,"내일").click();
+  await expect(today.locator(".memoDate")).toContainText("2026-12-29");
+  expect(await today.locator(".rpBody").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  for(const [date,label] of [["2026-12-29","오늘 확인"],["2026-12-30","확인일 지남"]]){
+    await page.clock.setFixedTime(day(date));
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(today.locator(".memoDate")).toContainText(label);
+    await expect(today.locator(".memoItem")).toHaveCount(1);
+    await expect(today.locator(".rpFuture")).toHaveCount(0);
+  }
+  await button(page,"확인 끝").click();
+  await expect(today.locator(".memoItem")).toHaveCount(0);
+  await button(page,"닫기").click();
+  await page.locator(".wpUndo").click();
+  await button(page,"오늘 확인할 일").click();
+  await expect(today.locator(".memoDate")).toContainText("확인일 지남");
+});

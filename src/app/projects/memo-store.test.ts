@@ -39,3 +39,23 @@ it("commits selected notes together and rejects a whole batch if any line confli
   expect(original).toHaveLength(1);
   expect(editMemos(original,{action:"batch",texts:["Two","Three"]},true).map(n=>n.id)).toEqual([1,2,3]);
 });
+
+it("persists follow-ups and restores them with undo, without keeping them on resolved notes",()=>{
+  const before=readWorkspace(key);
+  const initial=editMemos([],{action:"add",text:"Confirm export"},true);
+  const request={action:"followup" as const,id:1,version:1,on:"2099-01-15",owner:"Lee"};
+  const items=editMemos(initial,request,true);
+  expect(items[0]).toMatchObject({id:1,version:2,followup:{owner:"Lee",on:"2099-01-15"}});
+  const scheduled=withMemos(before,items);
+  expect(writeChange(key,before,scheduled)).toBe(true);
+  expect(readWorkspace(key).memos).toEqual(items);
+  expect(()=>editMemos(items,request,true)).toThrow();
+  for(const on of ["2099-02-29","2001-01-01","20990101",""])expect(()=>editMemos(initial,{...request,on},true)).toThrow();
+  const resolved=editMemos(items,{action:"close",id:1,version:2},true);
+  expect(resolved[0].followup).toBeUndefined();
+  const handled=withMemos(scheduled,resolved);
+  expect(writeChange(key,scheduled,handled)).toBe(true);
+  expect(writeChange(key,handled,scheduled)).toBe(true);
+  expect(readWorkspace(key).memos).toEqual(items);
+  expect(editMemos(items,{...request,version:2,on:"",owner:""},true)[0].followup).toBeUndefined();
+});

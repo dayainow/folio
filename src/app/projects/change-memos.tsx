@@ -1,24 +1,27 @@
+import {MemoFollowup} from "./memo-followup";
+import {orderFollowups} from "./memo-calendar";
 import {useRef,useState} from "react";
 import type {Task} from "./model";
 import type {Revision} from "./replan";
 
 export type Memo = {
   id:number; version:number; text:string; at:string; author?:string; by?:string;
+  followup?:{on:string;owner:string};
   status:"open"|"linked"|"closed"; taskId?:number;
 };
 export type MemoAction =
   | {action:"add"; text:string}
   | {action:"batch"; texts:string[]}
-  | ({id:number; version:number} & ({action:"link"; taskId:number}|{action:"close"|"reopen"}));
+  | ({id:number; version:number} & ({action:"link"; taskId:number}|{action:"close"|"reopen"}|{action:"followup";on:string;owner:string}));
 
 type Props = {
-  inline?:boolean; memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
+  today:string;owners:string[];team?:boolean;inline?:boolean; memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
   change:(action:MemoAction)=>Promise<boolean>; reviewMemo:(memo:Memo,target?:string)=>void; open:(task:Task)=>void;
 };
 
 const normalized = (s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
 
-export function MemoList({inline,memos,rows,revisions,en,number,change,reviewMemo,open}:Props){
+export function MemoList({today,owners,team,inline,memos,rows,revisions,en,number,change,reviewMemo,open}:Props){
   const t=(ko:string,english:string)=>en?english:ko;
   const list=useRef<HTMLElement>(null);
   const [archive,showArchive]=useState(false);
@@ -33,8 +36,9 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,reviewMem
   const matches=memos.filter(m=>{
     const task=tasks.get(m.taskId??0);
     return (m.status!=="open")===archive &&
-      normalized([m.text,m.author,task?.title,task?"#"+number(task.id):""].join(" ")).includes(normalized(query));
+      normalized([m.text,m.author,m.followup?.owner,m.followup?.on,task?.title,task?"#"+number(task.id):""].join(" ")).includes(normalized(query));
   }).reverse();
+  if(inline)matches.sort(orderFollowups);
   const term=normalized(filter);
   const candidates=rows.filter(task=>normalized("#"+number(task.id)+" "+task.title).includes(term));
   if(term.startsWith("#"))candidates.sort((a,b)=>Number("#"+number(b.id)===term)-Number("#"+number(a.id)===term));
@@ -63,8 +67,10 @@ export function MemoList({inline,memos,rows,revisions,en,number,change,reviewMem
         }
       };
       return <article key={m.id} className="memoItem">
-        <small>{[m.author,new Date(m.at).toLocaleDateString(en?"en-US":"ko-KR"),m.by&&t(m.by+" 처리","Handled by "+m.by)].filter(Boolean).join(" · ")}</small>
         <strong>{m.text}</strong>
+        <div className="memoMeta"><small>{[m.author,new Date(m.at).toLocaleDateString(en?"en-US":"ko-KR"),m.by&&t(m.by+" 처리","Handled by "+m.by)].filter(Boolean).join(" · ")}</small>
+          {!archive && !pending && linking!==m.id && <MemoFollowup key={m.version} memo={m} {...{today,owners,team,en,change}}/>}
+        </div>
         {archive?<div className="rpActions">
           {linked?<button className="memoTask" onClick={()=>open(linked)}>{label(linked)}</button>:
             <small>{m.taskId?t("연결한 업무를 찾을 수 없습니다.","Linked task unavailable."):t("변경 없이 확인","Reviewed without changes")}</small>}
