@@ -1,16 +1,17 @@
 import {useEffect,useRef,useState} from "react";
+import {memoCalendar} from "./memo-calendar";
 import {MemoList,type Memo,type MemoAction} from "./change-memos";
 import type {Task} from "./model";
 import type {Revision} from "./replan";
 
 type Props={
   memos?:Memo[]; rows:Task[]; revisions?:Revision[]; en?:boolean; today:string;
-  sharedIds?:Record<number,number>; blocked?:string;
+  team?:boolean;owners?:string[];sharedIds?:Record<number,number>; blocked?:string;
   changeMemo:(action:MemoAction)=>Promise<void>; openTask:(task:Task)=>void;
   close:()=>void; request:(revision:Revision)=>void; reviewMemo:(memo:Memo,target?:string)=>boolean;
 };
 
-export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,blocked,changeMemo,openTask,close,request,reviewMemo}:Props){
+export function TodayChecks({team,owners,memos=[],rows,revisions=[],en,today,sharedIds,blocked,changeMemo,openTask,close,request,reviewMemo}:Props){
   const t=(ko:string,english:string)=>en?english:ko;
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close();},[]);
@@ -22,7 +23,14 @@ export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,block
   const number=(id:number)=>sharedIds?.[id]??id;
   const pending=revisions.filter(r=>r.status==="pending");
   const submitted=new Set(pending.map(r=>r.memo?.id));
-  const notes=memos.filter(m=>m.status==="open" && !submitted.has(m.id));
+  const {current:notes,future}=memoCalendar(memos,submitted,today);
+  const members=owners??Array.from(new Set(rows.map(t=>t.owner).filter(Boolean)));
+  const [later,showLater]=useState(false);
+  function list(items:Memo[]){
+    return <MemoList inline memos={items} owners={members} {...{rows,revisions,en,number,change,open,today,team}} reviewMemo={(m,target)=>{
+      if(!reviewMemo(m,target))report(t("한 건 초안이 있습니다. 기획 변경에서 먼저 마무리해 주세요.","Finish your single change draft in Revise plan first."));
+    }}/>;
+  }
   const late=(task:Task)=>!!task.end && task.end<today;
   const tasks=rows.filter(r=>r.status!=="Done" && (late(r) || r.status==="Review"))
     .sort((a,b)=>(a.end||"9999").localeCompare(b.end||"9999") || a.id-b.id);
@@ -33,7 +41,10 @@ export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,block
     wait(true);report("");notice("");
     try{
       await changeMemo(action);
-      notice(action.action==="link"?t("업무에 메모를 연결했습니다.","Note linked."):t("처리한 메모로 옮겼습니다.","Note marked reviewed."));
+      if(action.action==="followup"){
+        notice(action.on?t(action.on+"에 다시 확인합니다.","Follow up on "+action.on+"."):t("확인일을 해제했습니다.","Follow-up cleared."));
+        if(future.length===1 && future[0].id===action.id && (!action.on || action.on<=today))showLater(false);
+      }else notice(action.action==="link"?t("업무에 메모를 연결했습니다.","Note linked."):t("처리한 메모로 옮겼습니다.","Note marked reviewed."));
       return true;
     }catch(e){report((e as Error).message);return false;}
     finally{wait(false);}
@@ -62,11 +73,14 @@ export function TodayChecks({memos=[],rows,revisions=[],en,today,sharedIds,block
         </fieldset>}
         {!!notes.length && <fieldset disabled={busy || !!blocked}>
           <strong>{t("미결 메모","Open notes")}</strong>
-          <MemoList inline memos={notes} {...{rows,revisions,en,number,change,open}} reviewMemo={(m,target)=>{
-            if(!reviewMemo(m,target))report(t("한 건 초안이 있습니다. 기획 변경에서 먼저 마무리해 주세요.","Finish your single change draft in Revise plan first."));
-          }}/>
+          {list(notes)}
         </fieldset>}
       </>}
+      {!!future.length && <fieldset disabled={busy || !!blocked}>
+        <button type="button" className="rpFuture" aria-expanded={later} onClick={()=>showLater(!later)}>
+          {t("확인 예정 ","Scheduled ")}{future.length} · {later?t("접기","Hide"):t("보기","Show")}</button>
+        {later && list(future)}
+      </fieldset>}
     </div>
     {(blocked || error || feedback) && <footer role={blocked || error?"alert":"status"}>{blocked || error || feedback}</footer>}
   </dialog>;

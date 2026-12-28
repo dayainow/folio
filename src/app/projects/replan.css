@@ -140,3 +140,13 @@
 .wp .rpToday fieldset {grid-template-columns:minmax(0,1fr)}
 .wp .rp .rpEffects {background:var(--wash);border-left:3px solid var(--jade);padding:10px 14px;border-radius:8px;gap:6px;white-space:normal;line-height:1.5}
 .wp .rp .rpEffects strong {color:var(--jade)}
+
+.wp .rp .memoMeta {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;justify-content:space-between}
+.wp .rp .memoMeta small {white-space:normal;overflow-wrap:anywhere}
+.wp .rp .memoWhen {min-width:0;max-width:100%}
+.wp .rp .memoWhen:has(.memoSchedule) {width:100%}
+.wp .rp .memoWhen .memoDate {font-size:13px;color:var(--jade);padding:6px 9px;min-height:36px}
+.wp .rp .memoDate[data-due=true] {color:light-dark(#90360e,#ffc6a4);font-weight:650}
+.wp .rp .memoSchedule {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);margin-top:6px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:10px}
+.wp .rp .memoSchedule :is(select,input[type=date]) {min-width:0;max-width:100%;font-size:16px}
+.wp .rp .memoSchedule .rpActions button {margin:0}

@@ -4,8 +4,8 @@ import {BatchNotes} from "./batch-notes";
 import {captureTargets, compareTargets, draftKey, readPlanDraft, taskIndex, writePlanDraft, type PlanDraft} from "./plan-draft";
 import {MemoList,type Memo,type MemoAction} from "./change-memos";
 import {PlanTutorial} from "./plan-tutorial";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { hours, statuses, type Task } from "./model";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { iso, hours, statuses, type Task } from "./model";
 import { blank, impact, parseLines, review, scheduleNew, type Plan, type Revision, type Line, type Change, type Link } from "./replan";
 import "./replan.css";
 
@@ -29,7 +29,15 @@ function memoLine(text:string,target="+"):Line{
 
 type View={bulk:boolean; startMemo?:Memo; memoTarget?:string; record?:Revision; reset?:boolean};
 
+// A project may stay open overnight. Refresh on focus and at most a minute
+// after the day changes, including when the project itself has no edits.
+function watchDay(refresh:()=>void){
+  const timer=window.setInterval(refresh,60000);
+  window.addEventListener("focus",refresh);
+  return ()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh);};
+}
 export function ReplanButton(props:Props) {
+  const today=useSyncExternalStore(watchDay,()=>iso(new Date()),()=>props.today);
   const [daily,setDaily]=useState(false);
   const [view,switchTo]=useState<View>();
   function begin(){
@@ -46,7 +54,7 @@ export function ReplanButton(props:Props) {
       {props.en?"Revise plan":"기획 변경"}{count?" · 승인 "+count:""}{openNotes?" · "+(props.en?"Notes ":"메모 ")+openNotes:""}
     </button>
     <button type="button" className="rpTodayButton" onClick={()=>{setMessage("");setDaily(true);}}>{props.en?"Today’s checks":"오늘 확인할 일"}</button>
-    {daily && <TodayChecks {...props} close={()=>setDaily(false)}
+    {daily && <TodayChecks {...props} today={today} close={()=>setDaily(false)}
       request={record=>{setDaily(false);switchTo({bulk:false,record});}}
       reviewMemo={(startMemo,memoTarget)=>{
         const draft=readPlanDraft(draftKey(props.draftScope,false));
@@ -54,7 +62,7 @@ export function ReplanButton(props:Props) {
         setDaily(false);switchTo({bulk:false,startMemo,memoTarget});return true;
       }}/>}
     {message && <span role="status" className="rpNotice">{message}</span>}
-    {view && <Panel {...props} key={JSON.stringify([props.draftScope,view.bulk,view.record?.id,view.reset])}
+    {view && <Panel {...props} today={today} key={JSON.stringify([props.draftScope,view.bulk,view.record?.id,view.reset])}
       view={view} switchTo={switchTo} close={msg=>{setMessage(msg);switchTo(undefined);}}/>}
   </>;
 }
@@ -220,6 +228,10 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
         notice(t("미결 메모 "+action.texts.length+"건을 저장했습니다.",action.texts.length+" open notes saved."));
         return true;
       }
+      if(action.action==="followup"){
+        notice(action.on?t(action.on+"에 다시 확인합니다.","Follow up on "+action.on+"."):t("확인일을 해제했습니다.","Follow-up cleared."));
+        return true;
+      }
       notice({
         add:t("미결 메모로 저장했습니다.","Saved as an open note."),
         link:t("기존 업무에 연결했습니다. 업무 내용은 그대로입니다.","Linked. The task is unchanged."),
@@ -308,7 +320,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
         </>}
         {feedback && <p className="memoNotice" role="status">{feedback}</p>}
         {error && <p role="alert">{error}</p>}
-        {batch===undefined && !!memos.length && <MemoList key={memos.length} {...{memos,rows,revisions,en,number}} change={updateMemo} reviewMemo={addNote}
+        {batch===undefined && !!memos.length && <MemoList key={memos.length} owners={members} {...{memos,rows,revisions,en,number,today,team}} change={updateMemo} reviewMemo={addNote}
           open={task=>{close("");openTask(task);}}/>}
       </fieldset> : <>
       {single ? <p>{confirm?t("반영할 내용을 마지막으로 확인하세요.","Check the changes before applying."):target==="+"?t("바로 검토하거나 필요한 정보만 추가하세요.","Review now or add optional details."):t("바뀐 값만 입력하세요. 빈칸은 기존 값을 유지합니다.","Only fill changes. Blank fields retain their values.")}</p>:<p>{briefing}</p>}
@@ -386,6 +398,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
           <ol>
             <li>{t("대화를 여러 줄 붙여넣고 필요한 줄만 선택하세요. 저장한 메모는 WBS의 오늘 확인할 일에서 처리할 수 있습니다.","Paste several lines and select what to save. Follow up in Today’s checks on the WBS.")}</li>
             <li>{t("최종 검토 전에 잔여 공수 차이와 늦어지는 업무를 확인하세요. 후속 업무의 예상 날짜는 자동 반영되지 않습니다.","Review changes in remaining hours and later finishes before submitting. Forecast dates are informational.")}</li>
+            <li>{t("답을 기다릴 때는 메모의 다시 확인에서 날짜를 고르세요. 그날 오늘 확인할 일에 돌아옵니다.","Waiting for an answer? Use Follow up to return a note to Today’s checks on the chosen date.")}</li>
             <li>{t("기존 업무 선택에서 메모만 연결하거나 수정안을 작성하세요. 메모가 변경 이유로 채워집니다.","Choose task lets you link a note or propose an edit. The note becomes the reason.")}</li>
             <li>{t("새 일이 생기면 업무명을 한 줄로 적으세요. 메신저나 전화로 받은 요청도 됩니다.","For new work, enter a short task title. A message or call is enough.")}</li>
             <li>{t("기존 일을 바꾸려면 대상을 선택하고 이유를 적은 뒤 달라진 값만 입력하세요. 빈칸은 그대로 유지됩니다.","For existing work, choose a task and enter the reason. Edit only changed fields. Blanks retain their values.")}</li>
