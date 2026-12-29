@@ -212,7 +212,7 @@ test("English views keep draft contents, filter, locale and CSV headers", async 
   await page.getByRole("button", {name:"Switch to English"}).click();
   await expect(page.locator(".piePlot strong")).toHaveText("10");
   const nav = page.locator("aside nav");
-  for (const name of ["Dashboard","Kanban","WBS","Gantt","Calendar","Roadmap","Weekly workload"]) {
+  for (const name of ["Dashboard","My work","Kanban","WBS","Gantt","Calendar","Roadmap","Weekly workload"]) {
     await nav.getByRole("button",{name,exact:true}).click();
     await expect(page.locator("main.wp h1")).toHaveText(name);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -430,8 +430,22 @@ test("빠른 검색에서 메뉴와 숨겨진 업무를 열고 입력 초점을 
   await expect(query).toHaveValue("");
   await query.press("ArrowDown");
   await query.press("Enter");
+  await expect(page.locator("aside nav").getByRole("button", { name: "내 업무" })).toBeFocused();
+  const mine = page.locator(".wpMyWork");
+  await mine.getByRole("combobox").selectOption("소라");
+  await expect(mine).toContainText("키보드 탐색 점검");
+  await mine.getByLabel("새 업무명").fill("확인 후 이어서 입력");
+  await page.keyboard.press("Meta+k");
+  await expect(search).not.toBeVisible();
+  await page.getByRole("button", { name: "메뉴 및 업무 찾기" }).click();
+  await query.fill("칸반 보드");
+  await query.press("Enter");
   await expect(page.locator("aside nav").getByRole("button", { name: "칸반 보드" })).toBeFocused();
   await expect(page.locator("h1")).toHaveText("칸반 보드");
+  await expect(filter).toHaveValue("조건 밖");
+  await page.reload();
+  await page.locator("aside nav").getByRole("button", { name: "내 업무" }).click();
+  await expect(mine.getByLabel("새 업무명")).toHaveValue("확인 후 이어서 입력");
 });
 
 test("프로젝트 복원 미리보기에서 손상 파일을 거부하고 새 사본을 다시 연다", async ({ page }) => {
