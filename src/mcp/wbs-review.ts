@@ -62,11 +62,35 @@ function verifyComparison(actual:string,expected?:string){
     throw Error('비교 후 시트 또는 팀 업무가 달라졌습니다. 변경 목록부터 다시 확인하세요.')
 }
 
-export function addScheduleTool(server:McpServer,call:Call,sheet?:SheetPort) {
+type ScheduleChoice = {
+  until:number
+  scheduleBasis:string
+  change:{id:number;version:number;owner?:string;start?:string;end?:string}
+  impact:{furtherDelays:number;needsCheck:number}
+}
+
+export function addScheduleTool(server:McpServer,call:Call,sheet?:SheetPort,
+  preview?:(input:unknown)=>Promise<object>) {
+  const choices=new Map<string,ScheduleChoice>()
+  if(preview) server.registerTool('wbs_schedule_preview',{
+    description:'사용자가 고른 일정 대안 한 건의 변경 전후만 미리 봅니다. 직전 비교의 optionId를 사용하고 사용자에게 ID나 날짜를 다시 묻지 마세요. '+
+      '담당자, 일정과 후속 영향을 보여주세요. 사용자가 변경 내용을 확인하고 제출을 요청할 때만 wbs_submit_preview를 사용하세요. 승인 전에는 팀 일정이 바뀌지 않습니다.',
+    inputSchema:z.strictObject({optionId:z.string().uuid()}),
+    annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},
+  },({optionId})=>result(async()=>{
+    const choice=choices.get(optionId)
+    if(!choice || choice.until<=Date.now()) throw Error('일정 대안이 만료됐습니다. 다시 비교하세요.')
+    const {change,scheduleBasis,impact}=choice
+    const reason=change.owner ? '담당자 변경 · 일정 비교' : '기존 담당자 일정 조정'
+    const draft=await preview({source:'일정 조정',changes:[change],reason,scheduleBasis})
+    return {...draft,impact,note:'후속 업무는 자동 조정되지 않습니다. 제출 후 관리자 승인이 필요합니다.'}
+  }))
+
   server.registerTool('wbs_schedule_options',{
     description:'업무 id로 기존 담당자의 일정 조정과 다른 담당자 후보를 읽기 전용으로 비교합니다. start는 원하는 가장 이른 시작일입니다. '+
       '시트 영향에서 이어갈 때만 같은 comparisonId와 선택한 rows를 전달하세요. '+
-      '일정이 겹치지 않아도 가용성은 미확인입니다. 시작일, 종료일, 추가 지연과 확인 사항을 간단히 설명하세요. 이 도구는 저장하지 않습니다.',
+      '일정이 겹치지 않아도 가용성은 미확인입니다. 시작일, 종료일, 추가 지연과 확인 사항을 간단히 설명하세요. 이 도구는 저장하지 않습니다.'
+      +(preview?' 사용자가 고른 안에 optionId가 있으면 wbs_schedule_preview로 미리 보세요. ID는 사용자에게 묻지 마세요.':''),
     inputSchema:z.strictObject({id:z.number().int().positive(),start:z.iso.date().optional(),comparisonId,rows:sheetRows}),
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:!!sheet},
   },args=>result(async()=>{
@@ -77,17 +101,39 @@ export function addScheduleTool(server:McpServer,call:Call,sheet?:SheetPort) {
       const plan=compare(data.tab,data.tasks,'plan',args.rows)
       if(args.rows?.some(row=>!plan.sourceRows.includes(row)))
         throw Error('선택한 행 중 변경 대상이 아닌 행이 있습니다. 변경 목록을 확인하세요.')
-      return scheduleOptions(data.tasks,data,args.id,args.start,plan)
+      const options=scheduleOptions(data.tasks,data,args.id,args.start,plan)
+      return preview ? {...options,previewNote:'시트 변경을 가정한 결과입니다. 선택한 시트 변경이 승인되면 현재 WBS에서 다시 비교하세요.'} : options
     }
-    const project=await call('wbs_project',{}) as ProjectSchedule
-    return scheduleOptions(await projectRows(call),project,args.id,args.start)
+    const project=await call('wbs_project',{}) as ProjectSchedule & {scheduleBasis?:string}
+    const tasks=await projectRows(call)
+    const options=scheduleOptions(tasks,project,args.id,args.start)
+    if(!preview || 'check' in options) return options
+    const {scheduleBasis}=project
+    if(!scheduleBasis) return {...options,previewNote:'현재 연결은 일정 비교만 지원합니다. 서버 버전과 제안 권한을 확인하세요.'}
+
+    // Save only the proposed fields. Keep the complete WBS and any sheet data out of the cache.
+    const task=tasks.find(t=>t.id===args.id)!
+    const now=Date.now()
+    for(const [id,choice] of choices) if(choice.until<=now) choices.delete(id)
+    const {keepOwner,handoff,earliestSlot}=options
+    const remember=(owner:string,slot:typeof earliestSlot)=>{
+      const {start,end,furtherDelays,needsCheck}=slot
+      if(owner===task.owner && start===task.start && end===task.end) return {}
+      const change={id:task.id,version:task.version,...(owner!==task.owner && {owner}),
+        ...(start!==task.start && {start}),...(end!==task.end && {end})}
+      const optionId=randomUUID()
+      if(choices.size>=30) choices.delete(choices.keys().next().value!)
+      choices.set(optionId,{until:now+600000,scheduleBasis,change,impact:{furtherDelays,needsCheck}})
+      return {optionId}
+    }
+    return {...options,keepOwner:keepOwner && {...keepOwner,...remember(task.owner,keepOwner)},
+      handoff:{...handoff,candidates:handoff.candidates.map(item=>({...item,...remember(item.owner,earliestSlot)}))}}
   }))
 }
 
 // Preview IDs are short-lived, opaque and single-use. Neither keys nor original
 // meeting transcripts are stored by this bridge. Each stdio process owns its drafts.
 export function addReviewTools(server:McpServer,call:Call,sheet?:SheetPort) {
-  addScheduleTool(server,call,sheet)
   const pending=new Map<string,{until:number;apply:()=>Promise<unknown>}>()
   function keep(apply:()=>Promise<unknown>){
     for(const [id,draft] of pending)if(draft.until<=Date.now())pending.delete(id)
@@ -103,6 +149,7 @@ export function addReviewTools(server:McpServer,call:Call,sheet?:SheetPort) {
       return call('wbs_batch',{...input as object,basis})
     })}
   }
+  addScheduleTool(server,call,sheet,preview)
   server.registerPrompt('folio_minutes',{
     description:'회의록·대화에서 WBS 변경안과 미결 메모 정리',argsSchema:{minutes:z.string().min(1).max(30000)},
   },({minutes:body})=>({messages:[
