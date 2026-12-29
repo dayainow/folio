@@ -38,6 +38,8 @@ A live WBS requires a Folio team server with **계정 메뉴 → AI 연결** (Ac
 3. Ask which project and account are connected. Try “Which tasks are waiting on predecessors?” or “Show what changed since I last checked.” A schedule comparison never saves assignments.
 4. With proposal permission, ask for a preview first. Confirm the tasks and dates before submission. A team administrator reviews planning proposals in Folio. Team notes are shared immediately on submission. A separate permission allows direct progress updates for your own tasks.
 
+With a compatible team server, you can continue from the live comparison. Ask “Show me just the changes if Jun takes QA.” The agent uses the selected option to preview one task. Check the dates and the effect on dependent tasks, then explicitly request submission. Other tasks stay put. If the plan or team has changed, compare again. The offline example remains read-only.
+
 [Team WBS and Google Sheets guide in Korean](wbs-mcp.md) · [Personal journal, document and board tools](MCP.md)
 
 ## 한국어
@@ -72,4 +74,4 @@ npm run mcp:demo -- --ko
 
 하루 늦추면 준이 맡아도 14일까지 검수해야 하므로 출시가 밀립니다. 예시 서버는 조회 도구 하나만 제공합니다. 연결한 AI에 질문할 때는 해당 계정이나 API 키의 사용량이 발생할 수 있습니다.
 
-실제 프로젝트는 팀 서버의 **계정 메뉴 → AI 연결 → 조회만**으로 시작하세요. [팀 WBS 연결과 승인 방법](wbs-mcp.md) · [개인 일지·문서·보드 연결](MCP-GUIDE.md)
+실제 프로젝트는 팀 서버의 **계정 메뉴 → AI 연결 → 조회만**으로 시작하세요. 제안 권한이 있으면 “준이 맡는 안만 보여줘”라고 말해 변경 전후를 확인하고 별도로 제출을 요청할 수 있습니다. [일정 비교부터 승인 요청까지](wbs-mcp.md#비교한-안을-승인-요청으로-보내기) · [개인 일지·문서·보드 연결](MCP-GUIDE.md)

@@ -34,13 +34,14 @@ it('pins the selected endpoint during pairing and checks the project',async()=>{
   await expect(pair(setup)).rejects.toThrow()
 })
 
-it.each([['read',false,4],['read',true,5],['plan',true,9],['progress',true,10]] as const)(
+it.each([['read',false,4],['read',true,5],['plan',true,10],['progress',true,11]] as const)(
   'exposes only scoped tools for %s with notes %s',async(scope,canReadNotes,count)=>{
     const client=await open({...config,scope,canReadNotes})
     try{
       const {tools}=await client.listTools()
       expect(tools).toHaveLength(count)
       expect(tools.find(t=>t.name==='wbs_schedule_options')?.annotations?.readOnlyHint).toBe(true)
+      expect(tools.some(t=>t.name==='wbs_schedule_preview')).toBe(scope!=='read')
       expect(tools.some(t=>t.name==='wbs_progress')).toBe(scope==='progress')
       expect(tools.some(t=>t.name==='wbs_notes')).toBe(canReadNotes)
       expect(JSON.stringify(tools)).not.toContain(config.token)

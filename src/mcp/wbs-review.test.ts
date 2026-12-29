@@ -55,7 +55,7 @@ describe('sheet mapping',()=>{
   })
 })
 
-async function setup(tasks:Task[]=[task],project?:{assignees:string[];today:string}){
+async function setup(tasks:Task[]=[task],project?:{assignees:string[];today:string;scheduleBasis?:string}){
   const sheet=example()
   const publish=vi.fn(async(updates:Update[])=>{
     for(const u of updates)sheet.rows[u.row-1][u.column]=typeof u.value==='number'?number(u.value):text(u.value)
@@ -260,7 +260,7 @@ it('compares alternatives for selected sheet rows with no preview, write or mode
   const tasks=[{...task,end:'2026-12-30'},{...task,id:12,owner:'Park',title:'발송',start:'2026-12-31',
     end:'2027-01-01',predecessors:[11],predecessorLagDays:{11:1}},
     {...task,id:13,title:'기존 업무',owner:'Park',start:'2027-01-05',end:'2027-01-06'}]
-  const {client,sheet,invoke,call,publish}=await setup(tasks,{assignees:['Park','Kim'],today:'2026-12-29'})
+  const {client,sheet,invoke,call,publish}=await setup(tasks,{assignees:['Park','Kim'],today:'2026-12-29',scheduleBasis:'team-v1'})
   try{
     const {comparisonId}=await call('wbs_sheet_changes',{})
     const args={id:12,comparisonId,rows:[2]}
@@ -268,9 +268,66 @@ it('compares alternatives for selected sheet rows with no preview, write or mode
     expect(options.keepOwner.start).toBe('2027-01-07')
     expect(options.handoff).toMatchObject({start:'2027-01-05',candidates:[{owner:'Kim'}]})
     expect(options.previewId).toBeUndefined()
+    expect(JSON.stringify(options)).not.toContain('optionId')
+    expect(options.previewNote).toContain('시트')
     sheet.rows[1][3]=text('2027-01-03')
     expect(await call('wbs_schedule_options',args,true)).toContain('다시 확인')
     expect(publish).not.toHaveBeenCalled()
     expect(invoke.mock.calls.every(([name])=>['wbs_project','wbs_search'].includes(name))).toBe(true)
+  }finally{await client.close()}
+})
+
+const bookings=[
+  {...task,start:'2027-01-12',end:'2027-01-13'},
+  {...task,id:12,title:'Training',start:'2027-01-12',end:'2027-01-15'},
+  {...task,id:13,title:'Launch',owner:'Kim',start:'2027-01-14',end:'2027-01-14',predecessors:[11],predecessorLagDays:{11:0}},
+]
+const schedule={assignees:['Lee','Kim'],today:'2027-01-11',scheduleBasis:'team-v1'}
+
+it('previews the chosen schedule only and submits it once after confirmation',async()=>{
+  const {client,invoke,call,submit}=await setup(bookings,schedule)
+  try{
+    const options=await call('wbs_schedule_options',{id:11})
+    expect(invoke.mock.calls.map(([n])=>n)).toEqual(['wbs_project','wbs_search'])
+    const later=await call('wbs_schedule_preview',{optionId:options.keepOwner.optionId})
+    expect(later.impact.furtherDelays).toBe(1)
+    expect(later.plan.changes).toEqual([{id:11,version:3,start:'2027-01-18',end:'2027-01-19'}])
+    const optionId=options.handoff.candidates[0].optionId
+    await call('wbs_schedule_preview',{optionId,owner:'Other'},true)
+    const draft=await call('wbs_schedule_preview',{optionId})
+    expect(draft.impact.furtherDelays).toBe(0)
+    expect(draft.plan.changes).toEqual([{id:11,version:3,owner:'Kim'}])
+    expect(draft.plan.source).toBe('일정 조정')
+    expect(draft.plan.scheduleBasis).toBe('team-v1')
+    await call('wbs_submit_preview',{previewId:draft.previewId,confirmed:false},true)
+    expect(invoke.mock.calls.some(([n])=>n==='wbs_batch')).toBe(false)
+    expect((await submit(draft.previewId)).result.status).toBe('pending')
+    expect(await submit(draft.previewId,true)).toContain('이미 사용')
+    expect(invoke.mock.calls.filter(([n])=>n==='wbs_batch')).toEqual([['wbs_batch',{...draft.plan,basis:'checked'}]])
+  }finally{await client.close()}
+})
+
+it('skips unchanged dates and expires options in the issuing session only',async()=>{
+  const a=await setup([bookings[0]],schedule)
+  const b=await setup(bookings,schedule)
+  const now=vi.spyOn(Date,'now')
+  try{
+    const choices=await a.call('wbs_schedule_options',{id:11})
+    expect(choices.keepOwner.optionId).toBeUndefined()
+    const optionId=choices.handoff.candidates[0].optionId
+    expect(await b.call('wbs_schedule_preview',{optionId},true)).toContain('다시 비교')
+    now.mockReturnValue(Date.now()+600001)
+    expect(await a.call('wbs_schedule_preview',{optionId},true)).toContain('다시 비교')
+    expect(a.invoke.mock.calls.some(([n])=>n==='wbs_preview')).toBe(false)
+  }finally{now.mockRestore();await a.client.close();await b.client.close()}
+})
+
+it('preserves comparison on older team servers without issuing choices',async()=>{
+  const {client,call}=await setup(bookings,{assignees:['Lee','Kim'],today:schedule.today})
+  try{
+    const result=await call('wbs_schedule_options',{id:11})
+    expect(result.keepOwner.start).toBe('2027-01-18')
+    expect(result.previewNote).toContain('서버')
+    expect(JSON.stringify(result)).not.toContain('optionId')
   }finally{await client.close()}
 })
