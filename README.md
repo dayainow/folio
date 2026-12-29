@@ -1,10 +1,31 @@
 # Folio
 
-**Plan a launch in WBS. Move a deadline in Gantt. See who has too much on their plate.**
+**Project planning for people and AI agents.** Work in WBS, Gantt or Kanban. Ask Codex, Claude Code or Gemini CLI to check dependencies and compare schedules through MCP.
 
-Eight views share one project. Try the ten-task sample in English or Korean, then bring your own spreadsheet.
+[**Try the project offline**](demo/Folio.zip?raw=true) · [**Try the agent demo**](docs/agents.md) · [Connect a team WBS](docs/agents.md#connect-your-team) · [한국어](README.ko.md)
 
-[**Download Folio.zip**](demo/Folio.zip?raw=true) · [Install locally](#run-the-full-app) · [한국어](README.ko.md)
+> **You** · “Sora has training during QA. Can we still launch on January 14?”
+
+**Your agent** calls [`wbs_schedule_options`](src/mcp/wbs-options.ts) on the sample project. Folio checks who has overlapping work and which tasks depend on QA.
+
+| QA plan | QA dates | January 14 launch |
+| --- | --- | --- |
+| Keep Sora | Jan 18–19 | Launch slips |
+| Ask Jun to take QA | Jan 12–13 | **On track** if Jun agrees |
+
+**You decide.** Check with Jun before requesting a handoff. The comparison leaves assignments and dates unchanged.
+
+**Run the example** with the real MCP tool and fictional data. It runs locally without an AI key or team account. Live tasks require a compatible [Folio team server](docs/agents.md#connect-your-team).
+
+```sh
+# First run in the source directory with Node.js 22
+npm ci
+npm run mcp:demo
+```
+
+## Explore the project
+
+Eight views share one project. Try the ten-task sample in English or Korean, then [install locally](#run-the-full-app) and bring your own spreadsheet.
 
 | Start here | What you need | Where edits go |
 | --- | --- | --- |

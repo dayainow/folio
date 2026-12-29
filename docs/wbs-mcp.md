@@ -1,5 +1,7 @@
 # AI에서 팀 WBS 다루기
 
+[팀 계정 없이 일정 비교 체험하기](agents.md#한국어)
+
 팀 서버에 있는 공통 WBS를 Claude Code, Codex, Gemini CLI에서 열 수 있습니다. **계정 메뉴 → AI 연결**이 있는 Folio 팀 서버가 필요합니다. 공개판의 개인 보드, 브라우저 초안, 오프라인 체험판과 별개입니다. OpenProject에는 쓰지 않습니다. Google Sheets 쓰기는 별도로 설정한 경우에만 가능합니다.
 
 **AI 사용량은 누구에게 잡히나요?** 각자 Codex, Claude Code, Gemini CLI에서 사용하는 계정이나 API 키를 따릅니다. 계정이나 키를 공유하면 사용량도 공유될 수 있습니다. Folio 연결 토큰은 팀 업무 접근 권한을 확인하는 용도입니다. 일정 비교는 연결한 PC에서 계산하며 Folio가 별도로 AI 모델을 호출하지 않습니다.
