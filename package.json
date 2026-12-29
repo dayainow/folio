@@ -31,6 +31,7 @@
     "runbook:backup": "node scripts/runbook-backup.mjs",
     "runbook:restore": "node scripts/runbook-restore.mjs",
     "runbook:deploy": "node scripts/runbook-deploy.mjs",
+    "mcp:demo": "tsx scripts/mcp-demo.ts",
     "mcp:sheet": "tsx src/mcp/wbs-bind.ts",
     "mcp:connect": "tsx src/mcp/wbs-connect.ts",
     "mcp:wbs": "tsx src/mcp/wbs-stdio.ts",

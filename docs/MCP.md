@@ -1,5 +1,7 @@
 # Folio MCP 연동 (P33) — 레퍼런스
 
+팀 프로젝트의 일정과 담당자를 다루려면 [에이전트 체험](agents.md#한국어)이나 [팀 WBS 연결](wbs-mcp.md)을 먼저 확인하세요.
+
 > **처음 쓰는 분:** 간단 매뉴얼 → **[MCP-GUIDE.md](./MCP-GUIDE.md)**  
 > 다른 프로젝트 연결: `npm run mcp:link -- /path/to/project --name my-app`
 
