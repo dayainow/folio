@@ -34,12 +34,13 @@ it('pins the selected endpoint during pairing and checks the project',async()=>{
   await expect(pair(setup)).rejects.toThrow()
 })
 
-it.each([['read',false,3],['read',true,4],['plan',true,8],['progress',true,9]] as const)(
+it.each([['read',false,4],['read',true,5],['plan',true,9],['progress',true,10]] as const)(
   'exposes only scoped tools for %s with notes %s',async(scope,canReadNotes,count)=>{
     const client=await open({...config,scope,canReadNotes})
     try{
       const {tools}=await client.listTools()
       expect(tools).toHaveLength(count)
+      expect(tools.find(t=>t.name==='wbs_schedule_options')?.annotations?.readOnlyHint).toBe(true)
       expect(tools.some(t=>t.name==='wbs_progress')).toBe(scope==='progress')
       expect(tools.some(t=>t.name==='wbs_notes')).toBe(canReadNotes)
       expect(JSON.stringify(tools)).not.toContain(config.token)
@@ -60,5 +61,33 @@ it('does not retry a failed progress write or pass unknown arguments',async()=>{
     expect(result).toMatchObject({isError:true,content:[{type:'text',text:'stale'}]})
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({tool:'wbs_progress',args})
+  }finally{await client.close()}
+})
+
+it('compares dates with read scope using only the paired Folio endpoint and no AI credential',async()=>{
+  const requests:string[]=[]
+  const fetchMock=vi.fn(async(url:string,init:RequestInit)=>{
+    expect(url).toBe(base.endpoint)
+    const {tool}=JSON.parse(init.body as string)
+    requests.push(tool)
+    if(tool==='wbs_project')return Response.json({assignees:['Lee','Kim'],today:'2027-01-01'})
+    if(tool==='wbs_search')return Response.json({tasks:[
+      {id:1,title:'검수',owner:'Lee',start:'2027-01-04',end:'2027-01-05',progress:0,status:'Backlog'},
+      {id:2,title:'내부 작업',owner:'Lee',start:'2027-01-04',end:'2027-01-06',progress:0,status:'In Progress'},
+    ],total:2,nextOffset:null})
+    throw Error('Unexpected request')
+  })
+  vi.stubGlobal('fetch',fetchMock)
+  const client=await open(config)
+  try{
+    const response=await client.callTool({name:'wbs_schedule_options',arguments:{id:1}})
+    const body=(response.content as {text:string}[])[0].text
+    expect(JSON.parse(body)).toMatchObject({keepOwner:{start:'2027-01-07'},handoff:{candidates:[{owner:'Kim'}]}})
+    expect(body).not.toContain('내부 작업')
+    expect(body).not.toContain(config.token)
+    expect(requests).toEqual(['wbs_project','wbs_search'])
+    const bad=await client.callTool({name:'wbs_schedule_options',arguments:{id:1,rows:[3]}})
+    expect(bad.isError).toBe(true)
+    expect(requests).toHaveLength(2)
   }finally{await client.close()}
 })

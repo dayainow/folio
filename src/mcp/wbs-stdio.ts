@@ -1,4 +1,4 @@
-import { googleSheet } from './wbs-sheet'
+import { connectedSheet } from './wbs-sheet'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { readFile, stat } from 'node:fs/promises'
 import { connection, createWbsServer } from './wbs'
@@ -8,7 +8,7 @@ async function main() {
   const info = await stat(file)
   if (!info.isFile() || (process.platform !== 'win32' && (info.mode & 0o077))) throw Error()
   const profile = connection.parse(JSON.parse(await readFile(file,'utf8')))
-  const sheet=profile.sheet && profile.scope!=='read' ? await googleSheet(profile.sheet) : undefined
+  const sheet=profile.sheet && profile.scope!=='read' ? connectedSheet(profile.sheet) : undefined
   await createWbsServer(profile,sheet).connect(new StdioServerTransport())
 }
 main().catch(() => {
