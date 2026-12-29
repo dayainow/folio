@@ -1,4 +1,5 @@
 "use client";
+import { MyWork } from "./my-work";
 import { PublicHistory } from "./public-history";
 import { freezePlan, point } from "./plan-history";
 import { ClosureButton } from "./closure";
@@ -15,6 +16,7 @@ import Link from "next/link";
 import {
   LayoutDashboard,
   UsersRound,
+  UserRoundCheck,
   Download,
   Columns3,
   Network,
@@ -91,7 +93,8 @@ type TaskChange = { task: Task; advance?: boolean; discard?: boolean; ganttMonth
 type Preview = { change: TaskChange; plan: ScheduleImpact; workspace: Workspace; data: Snapshot };
 
 const preview = process.env.NEXT_PUBLIC_FOLIO_PREVIEW === "1";
-const koreanViews = ["대시보드", "칸반 보드", "WBS", "간트차트", "캘린더", "로드맵", "주간 배정"];
+const koreanViews = ["대시보드", "칸반 보드", "WBS", "간트차트", "캘린더", "로드맵", "주간 배정", "내 업무"];
+const viewOrder = [0, 7, 1, 2, 3, 4, 5, 6];
 const icons = [
   LayoutDashboard,
   Columns3,
@@ -100,6 +103,7 @@ const icons = [
   CalendarDays,
   MapIcon,
   UsersRound,
+  UserRoundCheck,
 ];
 const statusLabels:Record<string,string>={...statuses,Blocked:"보류"};
 const colors = Object.keys(statuses).map(key => palette[key]);
@@ -126,7 +130,7 @@ function load() {
 }
 export default function Projects() {
   const { en, tr, setLocale } = useProjectLanguage();
-  const views = en ? ["Dashboard", "Kanban", "WBS", "Gantt", "Calendar", "Roadmap", "Weekly workload"] : koreanViews;
+  const views = en ? ["Dashboard", "Kanban", "WBS", "Gantt", "Calendar", "Roadmap", "Weekly workload", "My work"] : koreanViews;
   const [source, setSource] = useState<Snapshot>(empty);
   const [workspace, setWorkspace] = useState<Workspace>({ drafts: {}, projects: [], activeId: 0 });
   const project = activeProject(workspace);
@@ -620,8 +624,8 @@ export default function Projects() {
     for(const m of memos) if(m.taskId) reserved.push(m.taskId);
     return reserved;
   }
-  function create(date = "") {
-    open({
+  function blankTask(date = ""): Task {
+    return {
       id: nextDraftId(all, baselineIds()),
       title: "",
       owner: "",
@@ -634,7 +638,10 @@ export default function Projects() {
       parent: null,
       version: 0,
       effort: "",
-    });
+    };
+  }
+  function create(date = "") {
+    open(blankTask(date));
   }
   const Icon = icons[view];
   const descendants = new Set<number>();
@@ -736,7 +743,8 @@ export default function Projects() {
         <aside>
           <h4>{tr("워크패키지")}</h4>
           <nav ref={navigation} aria-label={en ? "Project views" : "프로젝트 보기"}>
-            {views.map((v, i) => {
+            {viewOrder.map(i => {
+              const v = views[i];
               const I = icons[i];
               return (
                 <button
@@ -750,7 +758,7 @@ export default function Projects() {
               );
             })}
           </nav>
-          {!project && (
+          {!project && view !== 7 && (
             <>
               <h4>{tr("저장된 보기")}</h4>
               <select
@@ -803,16 +811,17 @@ export default function Projects() {
               {views[view]}
             </h1>
             <QuickSearch tasks={all} menu={[
-              ...views.map((title, index) => ({ title, destination: { kind: "view" as const, index } })),
+              ...viewOrder.map(index => ({ title: views[index], destination: { kind: "view" as const, index } })),
               { title: tr("업무 추가"), destination: { kind: "create" } },
               ...scopes.map(({ title, index }) => ({ title, destination: { kind: "scope" as const, index } })),
             ]} choose={target => {
               switch (target.kind) {
                 case "view":
                   selectView(target.index);
-                  navigation.current?.querySelectorAll("button")[target.index]?.focus();
+                  navigation.current?.querySelectorAll("button")[viewOrder.indexOf(target.index)]?.focus();
                   break;
                 case "scope":
+                  if (view === 7) selectView(2);
                   switchScope(target.index);
                   scopeLabel.current?.focus();
                   break;
@@ -858,6 +867,7 @@ export default function Projects() {
                   : tr("새로고침")}
             </button>}
           </div>
+          {view !== 7 && <>
           <div className="wpLine wpTools">
             <strong ref={scopeLabel} tabIndex={-1} aria-live="polite" aria-atomic="true">
               {scope === -2
@@ -945,6 +955,7 @@ export default function Projects() {
               {en ? "Clear filters" : "필터 해제"} <X size={15} aria-hidden />
             </button>
           )}
+          </>}
           {damagedBaseline && <p role="alert">{en
             ? "The saved baseline is damaged. Tasks are available. Saving a new baseline will replace the damaged one."
             : "저장된 기준 일정이 손상됐습니다. 업무는 열 수 있습니다. 새 기준을 저장하면 손상된 기준을 교체합니다."}</p>}
@@ -1003,7 +1014,20 @@ export default function Projects() {
             <BaselinePanel comparison={comparison} count={storedRows.length} preview={preview}
               change={clear => commitEdit(withBaseline(workspace, clear ? null : {...captureBaseline(storedRows),origin:baseline?.origin??freezePlan(storedRows,new Date().toISOString())}), { baselineEdit: true })} />
           )}
-          {!visible.length ? (
+          {view === 7 ? (
+            <MyWork key={workspace.activeId} scopeKey={key + "mine:" + workspace.activeId}
+              en={en} today={todayKey} rows={all} byId={byId} parents={parents} late={late} waiting={waiting}
+              label={ownerLabel} status={statusLabels} peer={peer} open={open} memos={memos}
+              readOnly={!!(incomplete || workspace.damagedProjects)}
+              add={(title, owner) => {
+                const task = { ...blankTask(), title, owner };
+                return commitEdit(withDrafts(workspace, { ...drafts, [task.id]: task }));
+              }}
+              start={task => {
+                const updated = recordProgress(moveStatus(task, "In Progress"), task, new Date().toISOString());
+                commitEdit(withDrafts(workspace, { ...drafts, [task.id]: updated }));
+              }} />
+          ) : !visible.length ? (
             busy ? null : (
               <>
                 <p role="status">{tr("표시할 업무가 없습니다.")}</p>

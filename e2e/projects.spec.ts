@@ -100,8 +100,9 @@ test("좁은 화면에서 일정 배치, 취소, 계층 접기와 화면 폭 확
   await expect(page.locator(".wpTools strong")).toContainText("2");
   for (const width of [320, 390, 768, 820, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 850 });
-    for (let i = 0; i < 7; i++) {
-      await nav.nth(i).click();
+    await expect(nav).toHaveCount(8);
+    for (const item of await nav.all()) {
+      await item.click();
       expect(
         await page.evaluate(() => document.body.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -109,17 +110,17 @@ test("좁은 화면에서 일정 배치, 취소, 계층 접기와 화면 폭 확
   }
   await page.setViewportSize({ width: 390, height: 850 });
   await page.getByLabel("저장된 보기").selectOption("0");
-  await nav.nth(2).click();
+  await nav.filter({ hasText: /^WBS$/ }).click();
   await page.getByText("모두 접기").click();
   await expect(page.locator(".wpTable")).not.toContainText("긴 제목");
   await page.getByText("모두 펼치기").click();
   await expect(page.locator(".wpTable")).toContainText("긴 제목");
-  await nav.nth(4).click();
+  await nav.filter({ hasText: /캘린더|Calendar/ }).click();
   await page.locator(".wpDates button").nth(5).click();
   await page.getByLabel("미정 업무 배치").selectOption("2");
   await expect(page.getByLabel("시작일")).toHaveValue(/-06$/);
   await page.getByText("변경사항 저장").click();
-  await nav.nth(3).click();
+  await nav.filter({ hasText: /간트차트|Gantt/ }).click();
   await expect(page.locator(".wpTimeline .wpSpan")).toHaveCount(1);
   await page.locator(".wpUndo").click();
   await expect(page.locator(".wpTimeline .wpSpan")).toHaveCount(0);
@@ -211,7 +212,7 @@ test("English views keep draft contents, filter, locale and CSV headers", async 
   await page.getByRole("button", {name:"Switch to English"}).click();
   await expect(page.locator(".piePlot strong")).toHaveText("10");
   const nav = page.locator("aside nav");
-  for (const name of ["Dashboard","Kanban","WBS","Gantt","Calendar","Roadmap","Weekly workload"]) {
+  for (const name of ["Dashboard","My work","Kanban","WBS","Gantt","Calendar","Roadmap","Weekly workload"]) {
     await nav.getByRole("button",{name,exact:true}).click();
     await expect(page.locator("main.wp h1")).toHaveText(name);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -429,8 +430,22 @@ test("빠른 검색에서 메뉴와 숨겨진 업무를 열고 입력 초점을 
   await expect(query).toHaveValue("");
   await query.press("ArrowDown");
   await query.press("Enter");
+  await expect(page.locator("aside nav").getByRole("button", { name: "내 업무" })).toBeFocused();
+  const mine = page.locator(".wpMyWork");
+  await mine.getByRole("combobox").selectOption("소라");
+  await expect(mine).toContainText("키보드 탐색 점검");
+  await mine.getByLabel("새 업무명").fill("확인 후 이어서 입력");
+  await page.keyboard.press("Meta+k");
+  await expect(search).not.toBeVisible();
+  await page.getByRole("button", { name: "메뉴 및 업무 찾기" }).click();
+  await query.fill("칸반 보드");
+  await query.press("Enter");
   await expect(page.locator("aside nav").getByRole("button", { name: "칸반 보드" })).toBeFocused();
   await expect(page.locator("h1")).toHaveText("칸반 보드");
+  await expect(filter).toHaveValue("조건 밖");
+  await page.reload();
+  await page.locator("aside nav").getByRole("button", { name: "내 업무" }).click();
+  await expect(mine.getByLabel("새 업무명")).toHaveValue("확인 후 이어서 입력");
 });
 
 test("프로젝트 복원 미리보기에서 손상 파일을 거부하고 새 사본을 다시 연다", async ({ page }) => {
@@ -618,7 +633,7 @@ test("연속 편집에서 미배정 목록만 순회하고 저장 충돌 시 현
   const other = await context.newPage();
   await other.goto("/projects");
   await expect(other.locator(".piePlot strong")).toHaveText("10");
-  await other.locator("aside nav button").nth(2).click();
+  await other.locator("aside nav").getByRole("button", { name: "WBS", exact: true }).click();
   await other.locator("#wp-task-7").click();
   await other.locator(".wpEditor input").first().fill("다른 탭의 새 제목");
   await other.locator(".wpSaveTask").click();

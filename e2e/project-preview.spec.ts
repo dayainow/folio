@@ -8,7 +8,7 @@ import JSZip from "jszip";
 
 test.use({ locale: "ko-KR" });
 
-test("offline ZIP opens seven views without network or browser storage", async ({
+test("offline ZIP opens eight views without network or browser storage", async ({
   page,
   context,
 }) => {
@@ -81,6 +81,7 @@ test("offline ZIP opens seven views without network or browser storage", async (
         "캘린더",
         "로드맵",
         "주간 배정",
+        "내 업무",
         "대시보드",
       ]) {
         await page
@@ -98,6 +99,18 @@ test("offline ZIP opens seven views without network or browser storage", async (
         ).toBe(true);
       }
     }
+    const mine = page.locator(".wpMyWork");
+    await page.getByRole("button", { name: "내 업무", exact: true }).click();
+    await mine.getByRole("combobox").selectOption("소라");
+    await expect(mine).toContainText("모바일 레이아웃 조정");
+    await mine.getByLabel("새 업무명").fill("다음 회의 준비");
+    await page.locator("aside nav").getByText("WBS", { exact: true }).click();
+    await page.getByRole("button", { name: "내 업무", exact: true }).click();
+    await expect(mine.getByLabel("새 업무명")).toHaveValue("다음 회의 준비");
+    await mine.getByLabel("새 업무명").press("Enter");
+    await expect(mine.getByRole("button", { name: /다음 회의 준비/ })).toBeVisible();
+    await page.locator(".wpUndo").click();
+    await expect(mine.getByRole("button", { name: /다음 회의 준비/ })).toHaveCount(0);
     await page.getByRole("button", { name: "주간 배정", exact: true }).click();
     await page.getByRole("button", { name: "일정 미정 · 1" }).click();
     await page.locator(".wpWeekTask").getByText("오프라인 변경", { exact: false }).click();

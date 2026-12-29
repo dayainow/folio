@@ -52,7 +52,7 @@ With Chromium installed for Playwright, run the following from the repository ro
 PLAYWRIGHT_SKIP_WEBSERVER=1 npx playwright test e2e/project-preview.spec.ts
 ```
 
-The test opens the extracted file with network access and browser storage disabled. It checks all seven views, keyboard search and focus return, weekly overlaps, WBS navigation, a draft edit, filtered CSV export, JSON backup and restore as a copy, undo, reset, and layout at 320, 390 and 1440 pixels.
+The test opens the extracted file with network access and browser storage disabled. It checks all eight views, keyboard search and focus return, weekly overlaps, WBS navigation, a draft edit, filtered CSV export, JSON backup and restore as a copy, undo, reset, and layout at 320, 390 and 1440 pixels.
 
 A second test loads the bundled HTML offline and restores 1,000 synthetic tasks. It checks paging, search, and Gantt navigation at 320 and 390 pixels.
 

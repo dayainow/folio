@@ -139,6 +139,8 @@ it("keeps active descendant, visible selection and keyboard navigation in sync",
   expect(selected()).toHaveTextContent("출시 승인");
   press("ArrowDown");
   press("ArrowDown");
+  expect(selected()).toHaveTextContent("내 업무");
+  press("ArrowDown");
   expect(selected()).toHaveTextContent("칸반 보드");
   expect(field).toHaveAttribute("aria-activedescendant", selected().id);
   expect(field).toHaveFocus();

@@ -1894,3 +1894,57 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wp article.wpWbs { padding-block: 6px; }
   .wp .wpWbs .wpBulk:not(:has(.wpBulkFields)) { padding-block: 0; }
 }
+
+/* Personal queue */
+.wpMyWork {
+  max-width: 840px;
+  margin: 18px auto;
+  padding: clamp(12px, 3vw, 26px);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.wpMyWork .myOwner, .wpMyWork .mySearch, .wpMyWork li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.wpMyWork .myOwner { justify-content: flex-start; font-weight: 600; }
+.wpMyWork .myOwner select { max-width: 70%; }
+.wp .wpMyWork .myCapture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 12px;
+  gap: 8px;
+}
+.wpMyWork .mySearch { margin: 22px 0 10px; flex-wrap: wrap; }
+.wpMyWork input[type=search] {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 12px;
+  width: min(100%, 220px);
+  min-width: 0;
+}
+.wpMyWork .myNotes { margin-bottom: 10px; background: var(--wash); border-radius: 9px; }
+.wpMyWork summary { padding: 12px; }
+.wpMyWork ul { padding: 0; margin: 0; }
+.wpMyWork li { border-top: 1px solid var(--border); }
+.wpMyWork .myTask {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  gap: 4px;
+  padding: 14px 0;
+}
+.wpMyWork .myTask span { color: var(--muted-foreground); font-size: 13px; }
+.wpMyWork .myTask span[data-urgent=true] { color: var(--destructive); }
+.wpMyWork .myStart { padding: 10px 14px; border-radius: 9px; background: var(--wash); color: var(--jade); font-weight: 600; }
+@media (max-width: 600px) {
+  .wpMyWork { margin-top: 10px; }
+  .wpMyWork :is(input,select,button) { min-height: 44px; font-size: 16px; }
+  .wpMyWork input[type=search] { width: 100%; }
+}

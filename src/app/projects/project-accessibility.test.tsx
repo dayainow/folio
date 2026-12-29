@@ -164,3 +164,48 @@ it("translates an existing save failure when switching languages without retryin
   expect(screen.getByRole("alert")).toHaveTextContent("Could not save the baseline.");
   expect(localStorage.getItem("folio:projects:baseline")).toBeNull();
 });
+
+it("keeps unsaved titles per assignee, restores them on return and undoes quick capture", async () => {
+  const user = userEvent.setup();
+  await start();
+  await user.click(button("내 업무"));
+  const owner = () => screen.getByRole("combobox", { name: /담당자/ });
+  const title = () => screen.getByLabelText("새 업무명");
+  await user.selectOptions(owner(), "소라");
+  fireEvent.change(title(), { target: { value: "회의 안건" } });
+  await user.selectOptions(owner(), "준");
+  expect(title()).toHaveValue("");
+  await user.selectOptions(owner(), "소라");
+  await user.click(button("WBS"));
+  await user.click(button("내 업무"));
+  expect(title()).toHaveValue("회의 안건");
+  await user.click(button(/^추가$/));
+  expect(title()).toHaveValue("");
+  expect(button(/회의 안건/)).toBeInTheDocument();
+  expect(Object.values(JSON.parse(localStorage.getItem("folio:projects:drafts")!))).toMatchObject([{ owner: "소라", title: "회의 안건" }]);
+  await user.click(button(/초안 변경 취소/));
+  expect(screen.queryByRole("button", { name: /회의 안건/ })).toBeNull();
+});
+
+it.each([false, true])("checks every predecessor before starting and preserves the stored owner (done=%s)", async done => {
+  const user = userEvent.setup();
+  const rows = example().rows;
+  localStorage.setItem("folio:projects:drafts", JSON.stringify({
+    5: { ...rows[4], status: done ? "Done" : "Review", progress: done ? 100 : 90 },
+    7: { ...rows[6], owner: "소라", predecessorIds: [2, 5] },
+  }));
+  await start(true);
+  await user.click(button("My work"));
+  await user.selectOptions(screen.getByRole("combobox", { name: /Assignee/ }), "소라");
+  fireEvent.change(screen.getByLabelText("Search my work"), { target: { value: "#7" } });
+  expect(screen.queryByRole("button", { name: /#6/ })).toBeNull();
+  if (!done) {
+    expect(button(/Waiting for/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    return;
+  }
+  await user.click(button(/^Start$/));
+  const task = JSON.parse(localStorage.getItem("folio:projects:drafts")!)[7];
+  expect(task).toMatchObject({ status: "In Progress", title: rows[6].title, owner: "소라" });
+  expect(task.actual.started).toBeTruthy();
+});
