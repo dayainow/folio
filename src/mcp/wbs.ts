@@ -1,4 +1,4 @@
-import { addReviewTools } from './wbs-review'
+import { addReviewTools, addScheduleTool } from './wbs-review'
 import { binding, type SheetPort } from './wbs-sheet'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -76,8 +76,10 @@ export function createWbsServer(config: Connection, sheet?: SheetPort) {
   },true)
   tool('wbs_acknowledge','사용자가 명시적으로 확인한 업무만 이 AI 연결에서 읽음으로 표시합니다. 웹의 읽음 상태는 유지됩니다.',identity)
   if (config.canReadNotes) tool('wbs_notes','미결 팀 메모를 최근 순으로 25건씩 조회합니다.',{offset},true)
-  if (config.scope !== 'read') {
-    addReviewTools(server,(name,args)=>request(config.endpoint,config.token,name,args),sheet)
+  const call=(name:string,args:unknown)=>request(config.endpoint,config.token,name,args)
+  if (config.scope === 'read') addScheduleTool(server,call)
+  else {
+    addReviewTools(server,call,sheet)
     tool('wbs_note','공통 WBS의 미결 메모로 한 줄을 팀에 공유합니다. 새 업무나 일정이 생기지 않습니다.',{
       text:z.string().trim().min(1).max(120),
     })
