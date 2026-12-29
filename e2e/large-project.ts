@@ -29,7 +29,7 @@ export async function checkLargeProject(page: Page) {
   const nav = page.locator("aside nav button");
   for (const [width, height] of [[320, 568], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await nav.nth(2).click();
+    await nav.filter({ hasText: /^WBS$/ }).click();
     await expect(page.locator(".wpTable .wpNumber")).toHaveCount(50);
     await fits(".wpWbs");
     await fits(".wpPages");
@@ -47,7 +47,7 @@ export async function checkLargeProject(page: Page) {
     await expect(page.locator("dialog[open] form input").first()).toHaveValue("QA 업무 1000");
     await fits("dialog[open]");
     await page.keyboard.press("Escape");
-    await nav.nth(3).click();
+    await nav.filter({ hasText: /간트차트|Gantt/ }).click();
     await expect(page.locator(".wpSpan")).toHaveCount(50);
     await page.locator(".wpSpan").last().press("ArrowDown");
     await expect(page.locator(".wpSpan").first()).toBeFocused();

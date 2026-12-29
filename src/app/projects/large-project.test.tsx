@@ -24,7 +24,7 @@ const one = (query: string) => all(query)[0];
 const click = (selector: string) => fireEvent.click(one(selector));
 const change = (selector: string, value: string) => fireEvent.change(one(selector), { target: { value } });
 const press = (element: HTMLElement, key: string) => fireEvent.keyDown(element, { key });
-const nav = (index: number) => fireEvent.click(all("aside nav button")[index]);
+const nav = (name: RegExp) => fireEvent.click(within(one("aside nav")).getByRole("button", { name }));
 const page = ".wpPages select";
 const input = ".wpQuick input";
 const active = ".wpQuick [aria-selected=true]";
@@ -44,7 +44,7 @@ async function start(tasks = rows, en = false) {
     rows: tasks, at: new Date().toISOString(), name: "Synthetic", scopes: [{ name: "Even", ids: tasks.filter(t => t.id % 2 === 0).map(t => t.id) }],
   }));
   render(<I18nProvider><Projects /></I18nProvider>);
-  nav(2);
+  nav(/^WBS$/);
   await waitFor(() => expect(one(".wpTools strong")).toHaveTextContent(String(tasks.length)));
 }
 
@@ -128,7 +128,7 @@ it("locates a weekly task beyond the first WBS page with focus and unfolded ance
   const tasks = rows.map(t => t.id === 1000 ? t : { ...t, start: "", end: "" });
   await start(tasks);
   click(".wpWbsTools button:nth-last-child(2)");
-  nav(6);
+  nav(/주간 배정|Weekly workload/);
   change(".wpWeekTools input[type=date]", days[1]);
   click(".wpWeekTask button:last-child");
   expect(one("#wp-task-1000")).toHaveFocus();
@@ -138,7 +138,7 @@ it("locates a weekly task beyond the first WBS page with focus and unfolded ance
 
 it("moves between Gantt pages in both directions and edits only the requested bar", async () => {
   await start(rows, true);
-  nav(3);
+  nav(/간트차트|Gantt/);
   expect(all(".wpSpan")).toHaveLength(50);
   const last = all(".wpSpan").at(-1)!;
   press(last, "ArrowDown");
@@ -172,7 +172,7 @@ it("follows a bar across months when its new position is on a later page", async
     return { ...t, start: date, end: date, predecessorIds: [] };
   });
   await start(tasks);
-  nav(3);
+  nav(/간트차트|Gantt/);
   const bar = one(".wpSpan");
   bar.focus();
   press(bar, "ArrowRight");
@@ -188,7 +188,7 @@ it("follows a bar across months when its new position is on a later page", async
 
 it("bounds unscheduled rows and reaches the final partial page", async () => {
   await start(rows.slice(0, 103).map(t => ({ ...t, start: "", end: "" })));
-  nav(3);
+  nav(/간트차트|Gantt/);
   expect(all(".wpSpan")).toHaveLength(0);
   expect(all(".wpRow")).toHaveLength(50);
   change(page, "2");
@@ -305,7 +305,7 @@ it.each([false, true])("pages weekly owners independently of task results, CSV a
   const download = vi.spyOn(csv, "downloadTasks").mockImplementation(() => {});
   const tasks = rows.map(task => ({ ...task, owner: "QA-" + String(task.id).padStart(4, "0") }));
   await start(tasks, en);
-  nav(6);
+  nav(/주간 배정|Weekly workload/);
   change(".wpWeekTools input[type=date]", days[1]);
   const ownerPage = ".wpWeekly > .wpPages select";
   const taskPage = ".wpWeekResults .wpPages select";

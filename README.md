@@ -2,7 +2,7 @@
 
 **Plan a launch in WBS. Move a deadline in Gantt. See who has too much on their plate.**
 
-Seven views share one project. Try the ten-task sample in English or Korean, then bring your own spreadsheet.
+Eight views share one project. Try the ten-task sample in English or Korean, then bring your own spreadsheet.
 
 [**Download Folio.zip**](demo/Folio.zip?raw=true) · [Install locally](#run-the-full-app) · [한국어](README.ko.md)
 
@@ -11,6 +11,8 @@ Seven views share one project. Try the ten-task sample in English or Korean, the
 | [Offline preview](demo/Folio.zip?raw=true) | Unzip and open **Folio.html** in a desktop browser | Temporary. Download a JSON backup before reloading. |
 | [Full app](#run-the-full-app) | Node.js 22.22.2 or later in the 22.x series and npm | This browser, across restarts. |
 | [Team sharing](docs/team-sharing.md#local-two-browser-trial) | A configured server and individual keys | Publish a version when the team is ready. |
+
+**My work** · Choose your name to see open tasks, overdue items, unfinished predecessors and follow-ups. Type a title and press Enter to add a task for yourself. Your selection and unfinished title stay in this tab for the current project. The offline demo resets on reload.
 
 **First task** · On the dashboard, select **Find unscheduled tasks in WBS**. Open **#7 Check keyboard navigation**, set the dates to the 17th–19th of this month, and save. Choose **See the new dates in Gantt** to spot the overlap. On phones, swipe the view bar and open **Filters & tools** for import, export and baseline controls.
 
@@ -107,7 +109,7 @@ Each project has one baseline. You can replace or remove it without changing tas
 
 Open **Templates** and select software development, customer implementation, or product launch. Name your project, choose a start date, review the phases, then select **Create project**. Leave the name blank to use the template name. Weekends are skipped by default. Public holidays are not included in the calculation.
 
-The WBS opens with just your new plan. Use **Project** in the header to switch back to the sample or another plan. All seven views, new tasks, imports, and CSV exports follow the selected project. **Undo** immediately after creation returns you to the previous project. The full app remembers your selection on reload in the same tab. Reloading the demo clears your projects.
+The WBS opens with just your new plan. Use **Project** in the header to switch back to the sample or another plan. All eight views, new tasks, imports, and CSV exports follow the selected project. **Undo** immediately after creation returns you to the previous project. The full app remembers your selection on reload in the same tab. Reloading the demo clears your projects.
 
 ## Bring your own plan
 

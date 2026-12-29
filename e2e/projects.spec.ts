@@ -100,8 +100,9 @@ test("좁은 화면에서 일정 배치, 취소, 계층 접기와 화면 폭 확
   await expect(page.locator(".wpTools strong")).toContainText("2");
   for (const width of [320, 390, 768, 820, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 850 });
-    for (let i = 0; i < 7; i++) {
-      await nav.nth(i).click();
+    await expect(nav).toHaveCount(8);
+    for (const item of await nav.all()) {
+      await item.click();
       expect(
         await page.evaluate(() => document.body.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -109,17 +110,17 @@ test("좁은 화면에서 일정 배치, 취소, 계층 접기와 화면 폭 확
   }
   await page.setViewportSize({ width: 390, height: 850 });
   await page.getByLabel("저장된 보기").selectOption("0");
-  await nav.nth(2).click();
+  await nav.filter({ hasText: /^WBS$/ }).click();
   await page.getByText("모두 접기").click();
   await expect(page.locator(".wpTable")).not.toContainText("긴 제목");
   await page.getByText("모두 펼치기").click();
   await expect(page.locator(".wpTable")).toContainText("긴 제목");
-  await nav.nth(4).click();
+  await nav.filter({ hasText: /캘린더|Calendar/ }).click();
   await page.locator(".wpDates button").nth(5).click();
   await page.getByLabel("미정 업무 배치").selectOption("2");
   await expect(page.getByLabel("시작일")).toHaveValue(/-06$/);
   await page.getByText("변경사항 저장").click();
-  await nav.nth(3).click();
+  await nav.filter({ hasText: /간트차트|Gantt/ }).click();
   await expect(page.locator(".wpTimeline .wpSpan")).toHaveCount(1);
   await page.locator(".wpUndo").click();
   await expect(page.locator(".wpTimeline .wpSpan")).toHaveCount(0);
@@ -618,7 +619,7 @@ test("연속 편집에서 미배정 목록만 순회하고 저장 충돌 시 현
   const other = await context.newPage();
   await other.goto("/projects");
   await expect(other.locator(".piePlot strong")).toHaveText("10");
-  await other.locator("aside nav button").nth(2).click();
+  await other.locator("aside nav").getByRole("button", { name: "WBS", exact: true }).click();
   await other.locator("#wp-task-7").click();
   await other.locator(".wpEditor input").first().fill("다른 탭의 새 제목");
   await other.locator(".wpSaveTask").click();
