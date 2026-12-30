@@ -1901,6 +1901,14 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wp .wpWbs .wpBulk:not(:has(.wpBulkFields)) { padding-block: 0; }
 }
 
+/* Keep the first task in view below both rows of controls on short phones. */
+@media (max-width: 480px) and (max-height: 620px) {
+  .wp .wpContent:has(.wpWbs) { padding-top: 0; }
+  .wp .wpContent:has(.wpWbs) .wpRollup { margin-block: 2px; }
+  .wp .wpContent:has(.wpWbs) .wpTools { margin-block: 0 2px; }
+  .wp article.wpWbs { margin-top: 2px; }
+}
+
 /* Personal queue */
 .wpMyWork {
   max-width: 840px;
