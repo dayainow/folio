@@ -103,6 +103,24 @@ test("offline ZIP opens eight views without network or browser storage", async (
     await page.getByRole("button", { name: "내 업무", exact: true }).click();
     await mine.getByRole("combobox").selectOption("소라");
     await expect(mine).toContainText("모바일 레이아웃 조정");
+    const finish = mine.getByRole("button", { name: "마무리 · 모바일 레이아웃 조정" });
+    await finish.click();
+    const finishDialog = mine.getByRole("dialog", { name: "업무 마무리" });
+    await finishDialog.getByLabel("작업 결과 (선택)").fill("모바일 확인");
+    await expect(finishDialog).toBeVisible();
+    expect(await finishDialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await finishDialog.getByRole("button", { name: "완료로 저장" }).click();
+    await expect(mine.getByText(/모바일 레이아웃 조정 · 100% 완료/)).toBeVisible();
+    await mine.getByRole("button", { name: "주간 정리" }).click();
+    const weekDraft = mine.getByLabel("주간 정리 내용");
+    await expect(weekDraft).toHaveValue(/모바일 레이아웃 조정 — 모바일 확인/);
+    await weekDraft.fill("임시 문구");
+    await mine.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.locator(".wpUndo").click();
+    await expect(finish).toBeVisible();
+    await mine.getByRole("button", { name: "주간 정리" }).click();
+    await expect(weekDraft).not.toHaveValue(/모바일 확인|임시 문구/);
+    await mine.getByRole("button", { name: "닫기", exact: true }).click();
     await mine.getByLabel("새 업무명").fill("다음 회의 준비");
     await page.locator("aside nav").getByText("WBS", { exact: true }).click();
     await page.getByRole("button", { name: "내 업무", exact: true }).click();
@@ -204,4 +222,36 @@ test("offline ZIP pages a 1,000-task backup at phone widths in both languages", 
   await page.setContent(await archive.file("Folio.html")!.async("string"));
   await expect(page.locator(".piePlot strong")).toHaveText("10");
   await checkLargeProject(page);
+});
+
+test("last week's task moves to completed once and returns on undo", async ({ page, context }) => {
+  const dir = await mkdtemp(join(tmpdir(), "folio-carry-"));
+  try {
+    const archive = await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path = join(dir, "Folio.html");
+    await writeFile(path, await archive.file("Folio.html")!.async("nodebuffer"));
+    await context.setOffline(true);
+    await page.clock.setFixedTime(new Date(2026, 11, 21, 12));
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(pathToFileURL(path).href);
+    await page.getByRole("button", { name: "내 업무", exact: true }).click();
+    const mine = page.locator(".wpMyWork");
+    await mine.getByRole("combobox").selectOption("소라");
+    const summary = async (heading: string) => {
+      await mine.getByRole("button", { name: "주간 정리" }).click();
+      const draft = await mine.getByLabel("주간 정리 내용").inputValue();
+      expect(draft).toContain(heading + "\n• 모바일 레이아웃 조정");
+      expect(draft.match(/모바일 레이아웃 조정/g)).toHaveLength(1);
+      await mine.getByRole("button", { name: "닫기", exact: true }).click();
+    };
+    await expect(mine).toContainText("지난주부터");
+    await summary("지난주부터 이어진 일");
+    await mine.getByRole("button", { name: "마무리 · 모바일 레이아웃 조정" }).click();
+    await mine.getByRole("button", { name: "완료로 저장" }).click();
+    await summary("이번 주 완료");
+    await page.locator(".wpUndo").click();
+    await summary("지난주부터 이어진 일");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

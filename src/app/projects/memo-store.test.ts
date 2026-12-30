@@ -59,3 +59,17 @@ it("persists follow-ups and restores them with undo, without keeping them on res
   expect(readWorkspace(key).memos).toEqual(items);
   expect(editMemos(items,{...request,version:2,on:"",owner:""},true)[0].followup).toBeUndefined();
 });
+
+it("links in one undoable write and rejects duplicate, open or invalid notes",()=>{
+  const action={action:"add-linked" as const,taskId:-3,taskVersion:0,text:"  일정 확인 "};
+  const before=readWorkspace(key);
+  const items=editMemos([],action,false);
+  expect(items).toMatchObject([{id:1,status:"linked",text:"일정 확인",taskId:-3}]);
+  expect(writeChange(key,before,withMemos(before,items))).toBe(true);
+  expect(readWorkspace(key).memos).toEqual(items);
+  expect(()=>editMemos(items,{...action,text:"일정   확인"},false)).toThrow(/이미/);
+  expect(()=>editMemos([],{...action,taskId:0},false)).toThrow();
+  const reopened=editMemos(items,{action:"reopen",id:1,version:1},false);
+  expect(reopened[0].taskId).toBeUndefined();
+  expect(()=>editMemos(reopened,action,false)).toThrow(/미결/);
+});

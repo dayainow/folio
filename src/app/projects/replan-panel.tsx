@@ -1,12 +1,14 @@
+import {PlanOptions} from "./plan-options-view";
 import {PlanEffects} from "./plan-effects-view";
 import {TodayChecks} from "./today-checks";
 import {BatchNotes} from "./batch-notes";
 import {captureTargets, compareTargets, draftKey, readPlanDraft, taskIndex, writePlanDraft, type PlanDraft} from "./plan-draft";
+import {RelatedTasks} from "./memo-related";
 import {MemoList,type Memo,type MemoAction} from "./change-memos";
 import {PlanTutorial} from "./plan-tutorial";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { iso, hours, statuses, type Task } from "./model";
-import { blank, impact, parseLines, review, scheduleNew, type Plan, type Revision, type Line, type Change, type Link } from "./replan";
+import { blank, impact, parseLines, review, type Plan, type Revision, type Line, type Change, type Link } from "./replan";
 import "./replan.css";
 
 type Props = {
@@ -134,22 +136,20 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
     !!reason.trim() && !!source.trim() && !!deadline && deadline>=today && Number.isInteger(people) && people>0 && people<=999;
   const before=impact(rows,[],links,today,deadline,people);
   const after=impact(rows,picked,links,today,deadline,people);
-  const smaller=impact(rows,picked.filter(c=>c.prior),links,today,deadline,people);
   const duration=(n:number)=>Number(n.toFixed(1))+"h";
   const number=(id:number)=>sharedIds?.[id]??id;
   const members=owners??Array.from(new Set(rows.map(r=>r.owner).filter(Boolean)));
-  const scheduledRows=rows.map(r=>picked.find(c=>c.prior?.id===r.id)?.next??r)
-    .concat(picked.filter(c=>!c.prior && !!(c.next.start || c.next.end)).map(c=>c.next));
-  const canSchedule=!record && !confirm && !busy && !invalid && picked.some(c=>!c.prior && !c.next.start && !c.next.end && !!c.next.effort);
-  function suggestDates(fit:boolean){
-    const next=scheduleNew(scheduledRows,lines,today,deadline,members,fit);
-    const count=next.filter((r,i)=>r!==lines[i]).length;
-    report(count?t(count+"건에 일정을 제안했습니다. 날짜와 담당자를 검토하세요.",count+" suggestions. Check dates and owners."):t("가능한 배정이 없습니다. 담당자와 미정 일정을 확인하세요.","No fit. Check assignees and missing dates."));
-    setLines(next);
-  }
+  const deferred=lines.filter(line=>line.deferred && !line.selected);
+  const canCompare=!record && !confirm && !busy && !invalid && !blocked && !stale && !outdatedMemo &&
+    !!deadline && deadline>=today && Number.isInteger(people) && people>=1 && people<=999;
   const names=(ids:number[])=>ids.map(id=>"#"+number(id)+" "+(rows.find(r=>r.id===id)?.title??"")).join(", ");
   function patch(i:number,values:Partial<Line>) {
-    setLines(lines.map((r,k)=>i===k?{...r,...values}:r));ask(false);report("");
+    setLines(lines.map((r,k)=>{
+      if(i!==k)return r;
+      const next={...r,...values};
+      if(next.selected)delete next.deferred;
+      return next;
+    }));ask(false);report("");
   }
   function load(s:string) {
     try {
@@ -184,8 +184,8 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
       if(!record){
         // Processing a saved memo must not discard a separate line still in the input.
         const unsent=bulk?text.trim():fromMemo && note.trim();
-        writePlanDraft(storageKey,unsent?{
-          base:token,target:"+",lines:[],before:[],people,deadline,
+        writePlanDraft(storageKey,unsent || deferred.length?{
+          base:token,target:"+",lines:deferred,before:captureTargets(deferred.map(line=>line.target),current),people,deadline,
           source:bulk?source:"",reason:bulk?reason:"",text, note
         }:null);
       }
@@ -199,13 +199,13 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
   const format=t("대상 | 업무명 | 담당자 | 시작일 | 종료일 | 시간 | 산출물 | 조치","Target | Title | Owner | Start | End | Hours | Deliverable | Action");
   const single=!bulk && !record;
   const quick=single && !lines.length;
-  function addNote(saved?:Memo,memoTarget="+"){
+  function addNote(saved?:Memo,memoTarget?:string){
     const memo=saved?.text??note.trim();
     if(!memo || busy || !quick)return;
     if(saved && target!=="+" && note.trim()){
       report(t("작성 중인 변경 이유를 먼저 마무리해 주세요.","Finish the current change reason first."));return;
     }
-    const dest=saved?memoTarget:target;
+    const dest=memoTarget??(saved?"+":target);
     setFromMemo(saved?{id:saved.id,version:saved.version}:undefined);
     setSource(saved?t("변경 메모","Change note")+" #"+saved.id:direct);
     setReason(memo);targetTask(dest);
@@ -219,7 +219,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
     wait(true);report("");notice("");
     try {
       await changeMemo(action);
-      if(action.action==="add"){
+      if(action.action==="add" || action.action==="add-linked"){
         setNote("");
         requestAnimationFrame(()=>input.current?.focus());
       }
@@ -233,6 +233,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
         return true;
       }
       notice({
+        "add-linked":t("메모만 연결했습니다. 처리한 메모에서 확인하세요.","Linked without changing the task. See Handled notes."),
         add:t("미결 메모로 저장했습니다.","Saved as an open note."),
         link:t("기존 업무에 연결했습니다. 업무 내용은 그대로입니다.","Linked. The task is unchanged."),
         close:t("처리한 메모로 옮겼습니다.","Moved to handled notes."),
@@ -308,7 +309,10 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
           }} value={note} maxLength={120} placeholder={target==="+"?t("예) 모바일 로그인 검수","e.g. Test mobile sign-in"):t("예) 고객 요청으로 검수 기간 연장","e.g. Client requested more testing time")}
             onChange={e=>{setNote(e.target.value);notice("");report("");}} onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing){e.preventDefault();addNote();}}}/>
         </label>
-        <small>{target==="+"?t("미정이면 메모로, 확정되면 다음으로.","Undecided? Save a note. Ready? Choose Next."):t("다음 화면에서 바뀐 날짜·시간·담당자만 고치세요.","Edit only the fields that changed on the next screen.")}</small>
+        {target==="+" && !!note.trim() && <RelatedTasks text={note} rows={rows} number={number} en={en} disabled={busy || !!blocked}
+          link={task=>void updateMemo({action:"add-linked",text:note.trim(),taskId:task.id,taskVersion:task.version})}
+          edit={task=>addNote(undefined,"#"+number(task.id))}/>}
+        <small>{target==="+"?t("새 업무를 만들 때는 다음을 누르세요.","Choose Next to create a new task."):t("다음 화면에서 바뀐 날짜·시간·담당자만 고치세요.","Edit only the fields that changed on the next screen.")}</small>
         <div className="rpActions memoEntry">
           {target==="+" && <>
             <small>{team?"팀 메모":preview?t("이 탭에서만","This tab only"):t("이 브라우저에만","This browser only")}</small>
@@ -351,7 +355,12 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
       </>}
       <datalist id="rpOwners">{(owners??Array.from(new Set(rows.map(r=>r.owner).filter(Boolean)))).map(name=><option key={name} value={name}/>)}</datalist>
       <datalist id="rpTasks"><option value="+">{t("신규","New")}</option>{rows.map(r=><option key={r.id} value={"#"+number(r.id)}>{r.title}</option>)}</datalist>
-      {!!picked.length && !stale && (!record || pending) && <PlanEffects {...{rows,picked,links,en,number}} downstream={after.downstream} delta={after.remaining-before.remaining}/>}
+      {!!picked.length && !stale && (!record || pending) && <PlanEffects {...{rows,picked,links,en,number,deadline}} downstream={after.downstream} delta={after.remaining-before.remaining}/>}
+      {canCompare && (!!picked.length || !!deferred.length) && <PlanOptions
+        {...{rows,lines,reviewed,links,members,today,deadline,people,en}}
+        change={next=>{setLines(next);report("");}}/>}
+      {!!deferred.length && <small>{t("연기한 변경 "+deferred.length+"건은 이번 반영에서 제외하고 이 탭에 남깁니다.",
+        deferred.length+" deferred changes stay in this tab and will not be submitted.")}</small>}
       {lines.map((line,i)=>{
         const {prior,next,same,error:issue}=reviewed[i];
         if(confirm && (!line.selected || same))return null;
@@ -371,20 +380,20 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
         <div className="rpPair"><label>{t("목표 납기","Target date")}<input type="date" min={today} disabled={confirm || !!record} value={deadline} onChange={e=>due(e.target.value)}/></label>
         <label>{t("가용 인원","People available")}<input type="number" min={1} max={999} disabled={confirm || !!record} value={people} onChange={e=>staff(Number(e.target.value))}/></label></div>
         <strong>{t("잔여 공수","Remaining work")} {duration(before.remaining)} → {duration(after.remaining)} · {t("마지막 종료일","Last end date")} {before.finish||"—"} → {after.finish||"—"}</strong>
-        <div className="rpCompare">
-          <div><b>{t("인력 유지","Keep team")}</b><strong>{after.workdays??"—"}{t(" 근무일"," workdays")}</strong><small>{t("납기까지","Available")} {after.available}{t("일","d")}</small></div>
-          <div><b>{t("납기 유지","Keep date")}</b><strong>{after.needed??"—"}{t("명 이상"," people min.")}</strong><small>{after.needed===null?t("가용일 없음","No workdays"):t("추가","Extra")+" "+Math.max(0,after.needed-people)}</small></div>
-          <div><b>{t("신규 제외","Defer new work")}</b><strong>{duration(smaller.remaining)}</strong><button disabled={!!record || confirm || busy || !picked.some(c=>!c.prior)} onClick={()=>setLines(lines.map(l=>l.target.trim()==="+"?{...l,selected:false}:l))}>{t("신규 선택 해제","Deselect new")}</button></div>
+        <div className="rpActions">
+          <span>{t("인력 유지","Keep team")} · {after.workdays??"—"}{t(" 근무일"," workdays")}</span>
+          <span>{t("납기 유지","Keep date")} · {after.needed??"—"}{t("명 이상"," people min.")}</span>
+          {bulk && !record && !confirm && picked.some(c=>!c.prior) &&
+            <button type="button" disabled={busy} onClick={()=>setLines(lines.map(l=>l.target.trim()==="+"?{...l,selected:false}:l))}>{t("신규 선택 해제","Deselect new")}</button>}
         </div>
-        {canSchedule && <><div className="rpActions">
-          <button onClick={()=>suggestDates(false)}>{t("담당자 유지하고 일정 제안","Plan for current owners")}</button>
-          <button onClick={()=>suggestDates(true)}>{t("납기 내 가능한 담당자 제안","Find available owners")}</button>
-        </div><small>{t("시작·종료일이 비어 있는 신규 업무만 대상입니다. 팀원별 마지막 예정일 다음 평일부터 순서대로 배정하며 종료일 미정인 팀원은 제외합니다.","Only undated new work is scheduled. Start after each member’s last booking. Skip members with unknown end dates.")}</small></>}
         <small>{t("평일 8시간, 균등 분담 시의 최소치입니다. 상위·완료·차단 업무는 제외하며 공수 미정은 합산하지 않습니다. 실제 일정과 인력은 자동 변경되지 않습니다.","Lower bounds at 8h per weekday with evenly split work. Excludes parents, completed and blocked tasks and unknown hours. Dates and assignments are not moved automatically.")}</small>
         </Optional>
         <p>{t("공수 또는 종료일 미정","Missing effort or end")} {after.pending.length} · {t("미배정","Unassigned")} {after.unassigned} · {t("납기 초과","Beyond target")} {after.beyond} · {t("보류·차단","Held or blocked")} {after.held}</p>
         {!!after.overload.length && <p className="rpIssue">{t("가용 시간 초과","Over capacity")} · {after.overload.map(([name,h])=>name+" "+duration(h)).join(", ")}</p>}
-        {!!after.downstream.length && <p>{t("영향받는 후속 업무","Affected successors")} · {names(after.downstream)}</p>}
+        {!!after.downstream.length && <details className="rpConnections">
+          <summary>{t("연결된 후속 업무 전체","All linked successors")} · {after.downstream.length}</summary>
+          <p>{names(after.downstream)}</p>
+        </details>}
         {after.conflicts.map(({from,to},i)=><p key={i} className="rpIssue">{t("선행 일정 확인","Check dependency")} · #{number(from)} → #{number(to)}</p>)}
       </>}
       {!bulk && !record && !confirm && lines.length>0 && reviewed[0]?.same && <p role="status">{t("아직 달라진 값이 없습니다. 위의 업무에서 바뀐 값만 입력하세요.","No fields changed yet. Update a field above to continue.")}</p>}
@@ -397,7 +406,7 @@ function Panel({draftScope,view,switchTo,rows,sharedIds,links,today,en,owners,to
           <summary>{t("어떻게 쓰나요?","Quick guide")}</summary>
           <ol>
             <li>{t("대화를 여러 줄 붙여넣고 필요한 줄만 선택하세요. 저장한 메모는 WBS의 오늘 확인할 일에서 처리할 수 있습니다.","Paste several lines and select what to save. Follow up in Today’s checks on the WBS.")}</li>
-            <li>{t("최종 검토 전에 잔여 공수 차이와 늦어지는 업무를 확인하세요. 후속 업무의 예상 날짜는 자동 반영되지 않습니다.","Review changes in remaining hours and later finishes before submitting. Forecast dates are informational.")}</li>
+            <li>{t("납기가 빠듯하면 일정 대안 비교에서 담당자와 종료일을 확인하세요. 변경안에 적용한 뒤 최종 검토하세요. 연기한 항목은 이 탭에서 다시 선택할 수 있습니다.","Use Compare schedule options to check owners and dates. Apply to the draft, then review. Reselect deferred edits in this tab.")}</li>
             <li>{t("답을 기다릴 때는 메모의 다시 확인에서 날짜를 고르세요. 그날 오늘 확인할 일에 돌아옵니다.","Waiting for an answer? Use Follow up to return a note to Today’s checks on the chosen date.")}</li>
             <li>{t("기존 업무 선택에서 메모만 연결하거나 수정안을 작성하세요. 메모가 변경 이유로 채워집니다.","Choose task lets you link a note or propose an edit. The note becomes the reason.")}</li>
             <li>{t("새 일이 생기면 업무명을 한 줄로 적으세요. 메신저나 전화로 받은 요청도 됩니다.","For new work, enter a short task title. A message or call is enough.")}</li>

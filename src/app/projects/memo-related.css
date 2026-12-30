@@ -1,0 +1,26 @@
+.wp .memoRelated {
+  grid-column: 1/-1;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--wash);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.wp .memoItem .memoRelated { background: var(--card); padding: 6px 10px; }
+.wp .memoRelated summary { color: var(--jade); cursor: pointer; padding: 5px 0; white-space: normal; }
+.wp .memoRelated strong { color: var(--jade); }
+.wp .memoRelated .relatedTask { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 0; }
+.wp .relatedTask > span { flex: 1 1 175px; min-width: 0; font-weight: 600; white-space: normal; }
+.wp .relatedTask small { display: block; font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
+.wp .relatedTask > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.wp .memoRelated .relatedTask button {
+  background: var(--card);
+  color: var(--jade);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  min-height: 38px;
+  padding: 6px 9px;
+}
+.wp .memoRelated .relatedTask button:hover { border-color: var(--jade); }

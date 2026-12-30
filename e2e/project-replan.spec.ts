@@ -1,3 +1,4 @@
+import { encodeBackup } from "../src/app/projects/project-backup";
 import { expect, test, type Page } from "@playwright/test";
 import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -480,4 +481,172 @@ test("follow-up leaves today's list, returns on the chosen day and stays until h
   await page.locator(".wpUndo").click();
   await button(page,"오늘 확인할 일").click();
   await expect(today.locator(".memoDate")).toContainText("확인일 지남");
+});
+
+test("phone WBS shows planning actions without scrolling and reopens a linked note",async({page,context})=>{
+  const dir=await mkdtemp(join(tmpdir(),"folio-task-note-"));
+  try{
+    const zip=await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path=join(dir,"Folio.html");
+    await writeFile(path,await zip.file("Folio.html")!.async("nodebuffer"));
+    await context.setOffline(true);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(pathToFileURL(path).href);
+    await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+    for(const width of [390,320]){
+      await page.setViewportSize({width,height:844});
+      for(const name of ["기획 변경","오늘 확인할 일"]){
+        await expect(button(page,name)).toBeInViewport({ratio:1});
+      }
+    }
+    await button(page,"기획 변경").click();
+    const panel=page.locator("dialog.rp[open]");
+    const note="모바일 레이아웃 조정은 금요일에 검토";
+    await panel.getByLabel("새 업무 이름").fill(note);
+    await panel.getByRole("button",{name:"메모만 연결"}).first().click();
+    await button(page,"처리한 메모 1").click();
+    await panel.locator(".memoTask").click();
+    const details=page.locator("dialog[open] .taskMemos");
+    await expect(details.locator("li")).toBeHidden();
+    await details.locator("summary").click();
+    await expect(details.locator("li")).toContainText(note);
+    await expect(details.locator("li")).toBeVisible();
+  }finally{await rm(dir,{force:true,recursive:true});}
+});
+
+test("offline one-line suggestions link only on click and reuse the note for edits",async({page,context})=>{
+  const dir=await mkdtemp(join(tmpdir(),"folio-match-"));
+  try{
+    const zip=await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path=join(dir,"Folio.html");
+    await writeFile(path,await zip.file("Folio.html")!.async("nodebuffer"));
+    await context.setOffline(true);
+    await page.setViewportSize({width:320,height:840});
+    await page.goto(pathToFileURL(path).href);
+    await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+    await page.locator(".rpTrigger").click();
+    const panel=page.locator("dialog.rp[open]");
+    const input=panel.getByLabel("새 업무 이름");
+    const text="모바일 레이아웃 조정을 다음 주에 다시 논의";
+    await input.fill(text);
+    const related=panel.locator(".relatedTask");
+    await expect(related).toContainText("#6 · 모바일 레이아웃 조정");
+    await expect(button(page,"처리한 메모 0")).toHaveCount(0);
+    expect(await panel.locator(".rpBody").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await related.getByRole("button",{name:"메모만 연결"}).click();
+    await expect(input).toHaveValue("");
+    await button(page,"처리한 메모 1").click();
+    await expect(panel.locator(".memoTask")).toContainText("#6 · 모바일 레이아웃 조정");
+    await input.fill(text);
+    await related.getByRole("button",{name:"메모만 연결"}).click();
+    await expect(panel.getByRole("alert")).toContainText("이미 해당 업무에 연결");
+    await expect(input).toHaveValue(text);
+    await input.fill("#5 검토 결과 확인");
+    await expect(related.getByRole("button",{name:"수정안 작성"})).toHaveCount(0);
+    const reason="#6 세로 모드도 점검해 주세요";
+    await input.fill(reason);
+    await related.getByRole("button",{name:"수정안 작성"}).click();
+    await expect(panel.getByLabel("변경 사유")).toHaveValue(reason);
+    await expect(panel.locator(".rpRow")).toContainText("#6 모바일 레이아웃 조정");
+    await expect(button(page,"최종 검토")).toBeDisabled();
+  }finally{await rm(dir,{force:true,recursive:true});}
+});
+
+test("offline impact separates edited and projected dates, owners and target crossings",async({page,context})=>{
+  const dir=await mkdtemp(join(tmpdir(),"folio-effects-"));
+  try{
+    const zip=await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path=join(dir,"Folio.html");
+    await writeFile(path,await zip.file("Folio.html")!.async("nodebuffer"));
+    await context.setOffline(true);
+    await page.clock.setFixedTime(new Date(2026,11,30,12));
+    await page.setViewportSize({width:320,height:844});
+    await page.goto(pathToFileURL(path).href);
+    const tasks=["API 명세 확정","API 연동 테스트","고객 검수","출시 승인"].map((title,i)=>({
+      id:i+1,title,owner:i===0?"소라":"준",parent:null,kind:"Task",status:"Backlog",
+      progress:0,effort:"PT8H",version:0,description:"",predecessorIds:i?[i]:[],
+      start:"2027-01-0"+(4+i),end:"2027-01-0"+(4+i)
+    }));
+    await button(page,"백업 및 복원").click();
+    await page.locator(".backupDialog input[type=file]").setInputFiles({name:"impact.json",mimeType:"application/json",
+      buffer:Buffer.from(encodeBackup({name:"일정 검토",tasks,baseline:null}))});
+    await page.locator(".backupDialog[open] footer .wpPrimary").click();
+    await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+    await page.locator(".rpTrigger").click();
+    const d=page.locator("dialog.rp[open]");
+    await button(page,"여러 건 · 표와 파일").click();
+    await d.getByLabel("요청 출처").fill("고객 협의");
+    await d.getByLabel("변경 사유").fill("연동 기준 확정 연기");
+    await d.locator("textarea").fill("대상|종료일\nAPI 명세 확정|2027-01-08");
+    await button(page,"변경표 읽기").click();
+    await d.locator("input[type=date]").fill("2027-01-08");
+    const impact=d.locator(".rpEffects");
+    await expect(impact).toContainText("종료일 지연 4건");
+    await expect(impact).toContainText("새로 초과 3건");
+    const first=impact.locator(".rpDelay").first();
+    await expect(first).toContainText("API 연동 테스트 · 준");
+    await expect(first).toContainText("예상 시작 2027-01-09");
+    await expect(first).toContainText("4일 지연");
+    await expect(first).toContainText("납기 1일 초과");
+    await expect(first).toContainText("API 명세 확정");
+    await impact.locator("summary").filter({hasText:"더 보기"}).click();
+    await expect(impact.locator(".rpDelay[data-forecast=false]")).toContainText("API 명세 확정 · 소라");
+    expect(await d.locator(".rpBody").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await button(page,"최종 검토").click();
+    await expect(first).toContainText("2027-01-05 → 2027-01-09");
+    await expect(d.locator(".rpRow")).toHaveCount(1);
+  }finally{await rm(dir,{force:true,recursive:true});}
+});
+
+test("offline schedule comparison previews without committing and retains deferred edits",async({page,context})=>{
+  const dir=await mkdtemp(join(tmpdir(),"folio-options-"));
+  try{
+    const zip=await JSZip.loadAsync(await readFile("demo/Folio.zip"));
+    const path=join(dir,"Folio.html");
+    await writeFile(path,await zip.file("Folio.html")!.async("nodebuffer"));
+    await context.setOffline(true);
+    await page.clock.setFixedTime(new Date(2027,0,4,12));
+    await page.setViewportSize({width:320,height:844});
+    await page.goto(pathToFileURL(path).href);
+    const tasks=["준","소라"].map((owner,i)=>({
+      id:i+1,title:i?"자료 조사":"명세 검토",owner,parent:null,kind:"Task",status:i?"Done":"Backlog",
+      progress:i?100:0,effort:"PT8H",version:0,description:"",start:"2027-01-04",end:"2027-01-06"
+    }));
+    await button(page,"백업 및 복원").click();
+    await page.locator(".backupDialog input[type=file]").setInputFiles({name:"options.json",mimeType:"application/json",
+      buffer:Buffer.from(encodeBackup({name:"일정 비교",tasks,baseline:null}))});
+    await page.locator(".backupDialog[open] footer .wpPrimary").click();
+    await page.locator("aside nav").getByText("WBS",{exact:true}).click();
+    await page.locator(".rpTrigger").click();
+    const d=page.locator("dialog.rp[open]");
+    await button(page,"여러 건 · 표와 파일").click();
+    await d.getByLabel("요청 출처").fill("협의");
+    await d.getByLabel("변경 사유").fill("검수 일정 변경");
+    await d.locator("textarea").fill("+|고객 검수|준|||8\n+|회의 준비|소라|||8");
+    await button(page,"변경표 읽기").click();
+    await button(page,"일정 대안 비교").click();
+    const keep=d.locator('[data-option="keep"]');
+    const adjust=d.locator('[data-option="adjust"]');
+    await expect(keep).toContainText("납기 초과 1");
+    await expect(adjust).toContainText("납기 초과 0");
+    expect(await d.locator(".rpBody").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    const owner=d.locator(".rpRow").first().getByLabel("담당자",{exact:true});
+    await expect(owner).toHaveValue("준");
+    await adjust.locator(".rpOptionToggle").click();
+    await button(page,"담당자 조정 적용").click();
+    await expect(owner).toHaveValue("소라");
+    await button(page,"적용 취소").click();
+    await expect(owner).toHaveValue("준");
+    await page.setViewportSize({width:1366,height:850});
+    await button(page,"일정 대안 비교").click();
+    await button(page,"일부 변경 연기 적용").click();
+    await button(page,"최종 검토").click();
+    await expect(d.locator(".rpRow")).toHaveCount(1);
+    await button(page,"선택한 변경을 초안에 반영").click();
+    await expect(d).toBeHidden();
+    await expect(page.locator(".wpTable")).toContainText("회의 준비");
+    await expect(page.locator(".wpTable")).not.toContainText("고객 검수");
+    await page.locator(".rpTrigger").click();
+    await expect(d.locator('.rpRow[data-active="false"] .rpFields').getByLabel("업무명")).toHaveValue("고객 검수");
+  }finally{await rm(dir,{force:true,recursive:true});}
 });

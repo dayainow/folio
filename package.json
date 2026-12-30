@@ -33,6 +33,8 @@
     "runbook:deploy": "node scripts/runbook-deploy.mjs",
     "mcp:demo": "tsx scripts/mcp-demo.ts",
     "mcp:sheet": "tsx src/mcp/wbs-bind.ts",
+    "mcp:setup": "node scripts/mcp-setup.mjs",
+    "mcp:status": "tsx src/mcp/wbs-status.ts",
     "mcp:connect": "tsx src/mcp/wbs-connect.ts",
     "mcp:wbs": "tsx src/mcp/wbs-stdio.ts",
     "mcp:server": "tsx src/mcp/stdio.ts",

@@ -1,3 +1,4 @@
+import {RelatedTasks} from "./memo-related";
 import {MemoFollowup} from "./memo-followup";
 import {orderFollowups} from "./memo-calendar";
 import {useRef,useState} from "react";
@@ -9,10 +10,23 @@ export type Memo = {
   followup?:{on:string;owner:string};
   status:"open"|"linked"|"closed"; taskId?:number;
 };
+export function LinkedMemos({memos,taskId,en=false}:{memos?:Memo[];taskId:number;en?:boolean}) {
+  const linked=memos?.filter(m=>m.status==="linked" && m.taskId===taskId);
+  if(!linked?.length)return null;
+  return <details className="taskMemos" key={taskId}>
+    <summary>{en?"Linked notes":"연결 메모"} · {linked.length}</summary>
+    <ul>{linked.reverse().map(m=><li key={m.id}>
+      <div>{m.text}</div>
+      <span>{[m.author,new Date(m.at).toLocaleDateString(en?"en-US":"ko-KR")].filter(Boolean).join(" · ")}</span>
+    </li>)}</ul>
+  </details>;
+}
+
 export type MemoAction =
   | {action:"add"; text:string}
+  | {action:"add-linked"; text:string; taskId:number; taskVersion:number}
   | {action:"batch"; texts:string[]}
-  | ({id:number; version:number} & ({action:"link"; taskId:number}|{action:"close"|"reopen"}|{action:"followup";on:string;owner:string}));
+  | ({id:number; version:number} & ({action:"link"; taskId:number; taskVersion?:number}|{action:"close"|"reopen"}|{action:"followup";on:string;owner:string}));
 
 type Props = {
   today:string;owners:string[];team?:boolean;inline?:boolean; memos:Memo[]; rows:Task[]; revisions:Revision[]; en?:boolean; number:(id:number)=>number;
@@ -61,7 +75,7 @@ export function MemoList({today,owners,team,inline,memos,rows,revisions,en,numbe
       const exact=rows.filter(task=>normalized(task.title)===normalized(m.text));
       const label=(task:Task)=>"#"+number(task.id)+" · "+task.title;
       const link=async(task:Task)=>{
-        if(await change({...key,action:"link",taskId:task.id})){
+        if(await change({...key,action:"link",taskId:task.id,taskVersion:task.version})){
           switchList(!inline);
           requestAnimationFrame(()=>list.current?.scrollIntoView({block:"nearest"}));
         }
@@ -94,6 +108,8 @@ export function MemoList({today,owners,team,inline,memos,rows,revisions,en,numbe
           })}</div>
           {candidates.length>30 && <small>{t("30건만 표시합니다. 이름이나 번호로 좁혀 보세요.","Showing 30 results. Narrow the search.")}</small>}
         </>:<>
+          {exact.length!==1 && <RelatedTasks saved text={m.text} rows={rows} number={number} en={en}
+            link={link} edit={task=>reviewMemo(m,"#"+number(task.id))}/>}
           {exact.length===1 && <button className="memoTask" onClick={()=>void link(exact[0])}>{t("같은 이름의 업무에 연결","Link matching task")} · {label(exact[0])}</button>}
           <div className="rpActions">
             <button disabled={!rows.length} onClick={()=>{choose(m.id);find("");
