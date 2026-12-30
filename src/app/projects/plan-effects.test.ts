@@ -29,3 +29,26 @@ it("does not predict through missing dates or cycles and reports unknown effort"
   expect(planEffects([],[{next:{...a,effort:"",end:""},hold:false,output:""}],[],[]))
     .toMatchObject({missingDates:1,missingHours:1,delays:[]});
 });
+it("names only the binding predecessors and counts each new target overrun once",()=>{
+  const first=task(1,"2027-01-04","2027-01-05");
+  const second=task(2,"2027-01-04","2027-01-06");
+  const next={...task(3,"2027-01-07","2027-01-08"),owner:"준"};
+  const graph=[{from:2,to:3},{from:1,to:3},{from:1,to:3}];
+  const changes=[{...change,prior:first,next:{...first,end:"2027-01-07",owner:"소라"}}];
+  const run=(target:string)=>planEffects([first,second,next],changes,graph,[3],target);
+  const risk=run("2027-01-08").delays.find(d=>d.forecast)!;
+  expect(risk.sources.map(t=>t.id)).toEqual([1]);
+  expect(risk.task.owner).toBe("준");
+  expect(risk.start).toBe("2027-01-08");
+  expect(risk.crossesTarget).toBe(true);
+  expect(run("2027-01-07").delays.some(d=>d.crossesTarget)).toBe(false);
+  expect(run("2027-01-09").delays.some(d=>d.crossesTarget)).toBe(false);
+  expect(next.end).toBe("2027-01-08");
+});
+it("names the tasks without reliable dates, including a held predecessor and its chain",()=>{
+  const held={...change,hold:true,next:{...a,status:"Blocked"}};
+  const result=planEffects([a,b,c],[held],links,[2,3]);
+  expect(result.delays).toEqual([]);
+  expect(result.unknown.map(t=>t.id)).toEqual([2,3]);
+  expect(planEffects([a,b,c],[change],[...links,{from:3,to:2}],[2,3]).unknown.map(t=>t.id)).toEqual([2,3]);
+});

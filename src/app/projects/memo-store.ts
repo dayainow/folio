@@ -25,11 +25,18 @@ export function editMemos(items:Memo[],action:MemoAction,en:boolean):Memo[]{
     // Commit the completed array once, so undo and storage failures apply to the whole selection.
     return action.texts.reduce((next,text)=>editMemos(next,{action:"add",text},en),items);
   }
-  if(action.action==="add"){
+  if(action.action==="add" || action.action==="add-linked"){
     const text=action.text.trim();
     if(!text || text.length>120 || /[\r\n]/.test(text))throw Error(invalid);
     if(duplicate(text))throw Error(repeated);
-    return [...items,{id:items.length+1,text,status:"open",version:1,at:new Date().toISOString()}];
+    const entry={id:items.length+1,text,version:1,at:new Date().toISOString()};
+    if(action.action==="add-linked"){
+      if(!validId(action.taskId))throw Error(invalid);
+      if(items.some(m=>m.status==="linked" && m.taskId===action.taskId && same(m.text)===same(text)))
+        throw Error(en?"Already linked to this task.":"이미 해당 업무에 연결한 메모입니다.");
+      return [...items,{...entry,status:"linked",taskId:action.taskId}];
+    }
+    return [...items,{...entry,status:"open"}];
   }
   const m=items.find(item=>item.id===action.id);
   if(!m || m.version!==action.version || (m.status==="open")===(action.action==="reopen"))throw Error(invalid);

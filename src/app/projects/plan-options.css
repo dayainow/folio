@@ -1,0 +1,23 @@
+.wp .rp .rpOptions { grid-template-columns: minmax(0,1fr); }
+.wp .rp .rpOptionsToggle { justify-self: start; color:var(--jade); font-weight:600; }
+.wp .rpOptionBody { display:grid; gap:8px; font-size:13px; line-height:1.5; min-width:0; grid-template-columns:minmax(0,1fr); }
+.wp .rpOptionGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.wp .rpOptionGrid article { display:flex; flex-direction:column; min-width:0; gap:6px; border:1px solid var(--border); border-radius:10px; padding:12px; overflow-wrap:anywhere; }
+.wp .rpOptionGrid h4 { margin:0; color:var(--jade); font-size:14px; }
+.wp .rpOptionGrid .rpOptionToggle { display:none; }
+.wp .rpOptionDetail { display:flex; flex:1; flex-direction:column; gap:6px; }
+.wp .rpOptionDetail>button { margin-top:auto; background:var(--wash); color:var(--jade); font-weight:600; justify-content:center; }
+.wp .rpOptionNumbers { display:flex; gap:2px 10px; flex-wrap:wrap; }
+.wp .rpOptionList,.wp .rpDefer { max-height: 180px; overflow:auto; }
+.wp .rpOptionList>div { border-top:1px solid var(--border); padding:6px 0; }
+.wp .rpOptionList small { display:block; }
+.wp .rp .rpDefer label { display:flex; align-items:center; min-height:36px; }
+.wp .rp .rpDefer summary { padding:5px 0; font-weight:600; }
+@media(max-width:820px){
+  .wp .rpOptionGrid {grid-template-columns:minmax(0,1fr); gap:6px}
+  .wp .rpOptionGrid article {padding:6px 10px 10px; gap:2px}
+  .wp .rpOptionGrid h4,.wp .rpOptionGrid article[data-expanded=false] .rpOptionDetail {display:none}
+  .wp .rp .rpOptionToggle {display:flex; justify-content:space-between; align-items:center; padding:0; border:0; color:var(--jade); font-weight:600}
+  .wp .rpOptionToggle span {font-size:12px}
+  .wp .rp .rpDefer label {min-height:44px}
+}

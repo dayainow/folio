@@ -209,3 +209,29 @@ it.each([false, true])("checks every predecessor before starting and preserves t
   expect(task).toMatchObject({ status: "In Progress", title: rows[6].title, owner: "소라" });
   expect(task.actual.started).toBeTruthy();
 });
+
+it.each([false, true])("finishes my active task once with its result, supports undo (en=%s)", async en => {
+  const user = userEvent.setup();
+  await start(en);
+  await user.click(button(en ? "My work" : "내 업무"));
+  await user.selectOptions(screen.getByRole("combobox", { name: en ? /Assignee/ : /담당자/ }), "소라");
+  const finish = () => button(en ? /^Finish ·/ : /^마무리 ·/);
+  await user.click(finish());
+  await user.click(button(en ? "Cancel" : "취소"));
+  expect(localStorage.getItem("folio:projects:drafts")).toBeNull();
+  await user.click(finish());
+  fireEvent.change(screen.getByLabelText(en ? /Result \(optional\)/ : /작업 결과/), { target: { value: "모바일 확인" } });
+  await user.click(button(en ? "Save as done" : "완료로 저장"));
+  const draft = JSON.parse(localStorage.getItem("folio:projects:drafts")!)[6];
+  expect(draft).toMatchObject({ title: "모바일 레이아웃 조정", owner: "소라", outcome: "모바일 확인",
+    status: "Done", progress: 100, actual: {previous: { status: "In Progress", progress: 40 }} });
+  expect(draft.actual.finished).toBeTruthy();
+  await user.click(button(en ? "Weekly summary" : "주간 정리"));
+  const weekly = screen.getByLabelText(en ? "Weekly draft" : "주간 정리 내용") as HTMLTextAreaElement;
+  expect(weekly.value).toContain("모바일 확인");
+  fireEvent.change(weekly, {target: {value: "private draft"}});
+  await user.click(button(en ? "Close" : "닫기"));
+  expect(JSON.parse(localStorage.getItem("folio:projects:drafts")!)[6]).toEqual(draft);
+  await user.click(button(en ? /↶ Undo/ : /초안 변경 취소/));
+  expect(finish()).toBeInTheDocument();
+});

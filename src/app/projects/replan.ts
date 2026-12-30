@@ -2,7 +2,7 @@ import { hours, type Task } from "./model";
 
 export type Line = {
   target:string; title:string; owner:string; start:string; end:string;
-  estimate:string; output:string; hold:boolean; selected:boolean;
+  estimate:string; output:string; hold:boolean; selected:boolean; deferred?:boolean;
 };
 export type Plan = {memo?:{id:number; version:number}; deadline:string; people:number; reason:string; source:string; lines:Line[]};
 export type Revision = Plan & {id:number; token:string; author:string; status:"pending"|"approved"|"rejected"; at:string; reviewer?:string; reply?:string};
@@ -119,7 +119,7 @@ export function impact(rows:Task[], changes:Change[], links:Link[], today:string
 }
 
 // Schedule only new, undated work. Existing dates are reservations, not free capacity.
-export function scheduleNew(rows:Task[], lines:Line[], today:string, deadline:string, members:string[], fit:boolean) {
+export function scheduleNew(rows:Task[], lines:Line[], today:string, deadline:string, members:string[], fit:boolean | "compare") {
   const calendars=new Map<string,string>();
   const parents=new Set(rows.map(t=>t.parent));
   const advance=(date:string,n:number)=>{
@@ -142,10 +142,24 @@ export function scheduleNew(rows:Task[], lines:Line[], today:string, deadline:st
     const candidates=[...calendars].filter(([owner,free])=>free && (fit || owner===line.owner))
       .sort((a,b)=>a[1].localeCompare(b[1]) || Number(b[0]===line.owner)-Number(a[0]===line.owner));
     if(!candidates.length)return line;
-    const [owner,start]=candidates[0];
-    let end=start;
-    for(let i=1;i<Math.ceil(Number(line.estimate)/8) && end;i++)end=advance(end,1);
-    if (!end || (fit && end>deadline)) return line;
+    const finish=(start:string)=>{
+      let end=start;
+      for(let i=1;i<Math.ceil(Number(line.estimate)/8) && end;i++)end=advance(end,1);
+      return end;
+    };
+    let [owner,start]=candidates[0];
+    let end=finish(start);
+    if(fit==="compare"){
+      // Keep the named owner if they fit. If no one fits, retain the
+      // original owner's late date instead of hiding it as undated.
+      const current=candidates.find(([name])=>name===line.owner);
+      const ownEnd=current && finish(current[1]);
+      if(current && ownEnd && (ownEnd<=deadline || !end || end>deadline)){
+        [owner,start]=current;
+        end=ownEnd;
+      }else if(end>deadline)return line;
+    }
+    if (!end || (fit===true && end>deadline)) return line;
     calendars.set(owner,advance(end,1));
     return {...line,owner,start,end};
   });

@@ -150,3 +150,10 @@
 .wp .rp .memoSchedule {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);margin-top:6px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:10px}
 .wp .rp .memoSchedule :is(select,input[type=date]) {min-width:0;max-width:100%;font-size:16px}
 .wp .rp .memoSchedule .rpActions button {margin:0}
+
+.wp .taskMemos {min-width:0; font-size:14px; margin-top:4px}
+.wp .taskMemos summary {cursor:pointer; color:var(--jade); font-weight:600; padding:10px 0}
+.wp .taskMemos ul {max-height:min(24dvh,220px); overflow:auto; margin:0; padding:0; list-style:none}
+.wp .taskMemos li {padding:8px 12px; background:var(--wash); overflow-wrap:anywhere; line-height:1.5}
+.wp .taskMemos li+li {border-top:1px solid var(--border)}
+.wp .taskMemos li span {font-size:12px; color:var(--muted-foreground)}

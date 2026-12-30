@@ -1,4 +1,5 @@
 "use client";
+import { LinkedMemos } from "./change-memos";
 import { MyWork } from "./my-work";
 import { PublicHistory } from "./public-history";
 import { freezePlan, point } from "./plan-history";
@@ -1023,6 +1024,10 @@ export default function Projects() {
                 const task = { ...blankTask(), title, owner };
                 return commitEdit(withDrafts(workspace, { ...drafts, [task.id]: task }));
               }}
+              finish={(task, outcome) => {
+                const updated = recordProgress(moveStatus({ ...task, outcome }, "Done"), task);
+                return commitEdit(withDrafts(workspace, { ...drafts, [task.id]: updated }));
+              }}
               start={task => {
                 const updated = recordProgress(moveStatus(task, "In Progress"), task, new Date().toISOString());
                 commitEdit(withDrafts(workspace, { ...drafts, [task.id]: updated }));
@@ -1183,28 +1188,35 @@ export default function Projects() {
                     e.currentTarget.querySelector<HTMLInputElement>(".wpBulk input")?.focus();
                   }
                 }}>
-                  <div className="wpLine wpWbsTools mb-3">
-                    {Object.entries({
-                      전체: visible.length,
-                      "일정 미정": unscheduled.length,
-                      미배정: unassigned.length,
-                      "기한 초과": attention["기한 초과"].length,
-                      "선행 대기": attention["선행 대기"].length,
-                      ...(project?.teamView && { "동료 변경": attention["동료 변경"].length }),
-                      ...(comparison && { "일정 변경": changedDates.length }),
-                    }).map(([name, count]) => (
-                      <button key={name} aria-pressed={focus === name}
-                        onClick={() => { setSelection(emptySelection); setFocus(name); fold([]); }}>
-                        {tr(name as "전체" | "일정 미정" | "미배정" | "일정 변경")} · {count}
+                  <div className="wpLine wpWbsBar mb-3">
+                    <div className="wpLine wpWbsTools">
+                      {Object.entries({
+                        전체: visible.length,
+                        "일정 미정": unscheduled.length,
+                        미배정: unassigned.length,
+                        "기한 초과": attention["기한 초과"].length,
+                        "선행 대기": attention["선행 대기"].length,
+                        ...(project?.teamView && { "동료 변경": attention["동료 변경"].length }),
+                        ...(comparison && { "일정 변경": changedDates.length }),
+                      }).map(([name, count]) => (
+                        <button key={name} aria-pressed={focus === name}
+                          onClick={() => { setSelection(emptySelection); setFocus(name); fold([]); }}>
+                          {tr(name as "전체" | "일정 미정" | "미배정" | "일정 변경")} · {count}
+                        </button>
+                      ))}
+                      <PublicHistory tasks={storedRows} project={project?.name??sourceName} en={en} ids={project?.teamIds}
+                        open={open} baseline={baseline} sample={data.example?data.rows:undefined}/>
+                      <ClosureButton rows={storedRows} sharedIds={project?.teamIds} today={todayKey} en={en}
+                        project={project?.name??sourceName} open={open} evidence={t=>t.outcome??""}/>
+                      <button onClick={() => foldRows(all.map((t) => t.id))}>
+                        {tr("모두 접기")}
                       </button>
-                    ))}
-                    <PublicHistory tasks={storedRows} project={project?.name??sourceName} en={en} ids={project?.teamIds}
-                      open={open} baseline={baseline} sample={data.example?data.rows:undefined}/>
-                    <ClosureButton rows={storedRows} sharedIds={project?.teamIds} today={todayKey} en={en}
-                      project={project?.name??sourceName} open={open} evidence={t=>t.outcome??""}/>
+                      <button onClick={() => fold([])}>{tr("모두 펼치기")}</button>
+                    </div>
                     <ReplanButton key={workspace.activeId} draftScope={key+workspace.activeId+":"} memos={memos} openTask={open} preview={preview}
                       changeMemo={async action=>{
-                        if(action.action==="link" && !storedRows.some(r=>r.id===action.taskId))
+                        if((action.action==="link" || action.action==="add-linked") && !storedRows.some(r=>
+                          r.id===action.taskId && (action.taskVersion===undefined || r.version===action.taskVersion)))
                           throw Error(en?"Task no longer available.":"연결할 업무를 확인하세요.");
                         if(!commitEdit(withMemos(workspace,editMemos(memos,action,en))))
                           throw Error(en?"Could not save. Check storage and other tabs.":"저장하지 못했습니다. 저장 공간과 다른 탭을 확인하세요.");
@@ -1246,10 +1258,6 @@ export default function Projects() {
                           throw Error(en?"Save failed. Check for changes in another tab.":"저장하지 못했습니다. 다른 탭의 변경을 확인하세요.");
                         switchScope(-1);
                       }}/>
-                    <button onClick={() => foldRows(all.map((t) => t.id))}>
-                      {tr("모두 접기")}
-                    </button>
-                    <button onClick={() => fold([])}>{tr("모두 펼치기")}</button>
                   </div>
                   {focus === "동료 변경" && <p className="wpPredecessors">{en
                     ? "Changes published by teammates since you last opened each task in this browser. Open a task to mark it as seen."
@@ -1637,6 +1645,7 @@ export default function Projects() {
                 onChange={(e) => setEdit({ ...edit, title: e.target.value })}
               />
             </label>
+            <LinkedMemos memos={memos} taskId={edit.id} en={en} />
             {automatic && <small>{en ? "Calculated from subtasks" : "하위 업무에서 자동 계산"} · {automatic.done}/{automatic.count} · {automatic.missing ? (en ? "Equal weight" : "동일 비중") : (en ? "Weighted by hours" : "예상 시간 비중")}</small>}
             <div className="grid grid-cols-2 gap-3">
               <label>

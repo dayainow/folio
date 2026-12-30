@@ -748,7 +748,9 @@
   }
 }
 
+.wp .wpWbsBar { flex-wrap:wrap; gap:6px; }
 .wpWbsTools {
+  display:contents;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -1737,7 +1739,11 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wpActiveFilters span { flex:1; overflow:hidden; text-overflow:ellipsis; text-align:left; }
   .wp .wpContent > p:not([role]) { padding:6px 10px; margin-bottom:6px; }
   .wp .wpWbs { margin-top:6px; }
-  .wp .wpWbsTools { margin-bottom:6px; }
+  .wp .wpWbsBar { margin-bottom:6px; gap:4px; }
+  .wp .wpWbsBar > .wpWbsTools { width:100%; }
+  .wp .wpWbsBar > :is(.rpTrigger,.rpTodayButton) {
+    flex:1 1 auto; justify-content:center; min-height:44px; padding:6px; font-size:13px; white-space:normal;
+  }
   .wp [data-tools=false] .wpBulk:not(:has(.wpBulkFields)) > span { display:none; }
   .wp .wpBulk .wpCheck { min-height:44px; }
 }
@@ -1895,6 +1901,14 @@ body:has(.wp dialog[open]) { overflow: hidden; }
   .wp .wpWbs .wpBulk:not(:has(.wpBulkFields)) { padding-block: 0; }
 }
 
+/* Keep the first task in view below both rows of controls on short phones. */
+@media (max-width: 480px) and (max-height: 620px) {
+  .wp .wpContent:has(.wpWbs) { padding-top: 0; }
+  .wp .wpContent:has(.wpWbs) .wpRollup { margin-block: 2px; }
+  .wp .wpContent:has(.wpWbs) .wpTools { margin-block: 0 2px; }
+  .wp article.wpWbs { margin-top: 2px; }
+}
+
 /* Personal queue */
 .wpMyWork {
   max-width: 840px;
@@ -1931,7 +1945,22 @@ body:has(.wp dialog[open]) { overflow: hidden; }
 .wpMyWork .myNotes { margin-bottom: 10px; background: var(--wash); border-radius: 9px; }
 .wpMyWork summary { padding: 12px; }
 .wpMyWork ul { padding: 0; margin: 0; }
-.wpMyWork li { border-top: 1px solid var(--border); }
+.wpMyWork li { border-top: 1px solid var(--border); flex-wrap: wrap; row-gap: 0; }
+.wpMyWork .myPeer {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  text-align: start;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--jade);
+  background: var(--wash);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.wpMyWork .myPeer:hover { text-decoration: underline; }
 .wpMyWork .myTask {
   display: grid;
   flex: 1;
@@ -1942,6 +1971,37 @@ body:has(.wp dialog[open]) { overflow: hidden; }
 }
 .wpMyWork .myTask span { color: var(--muted-foreground); font-size: 13px; }
 .wpMyWork .myTask span[data-urgent=true] { color: var(--destructive); }
+.wp .wpMyWork .myFinish {
+  margin: auto;
+  width: min(420px, 94vw);
+  height: fit-content;
+  max-height: 92dvh;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.wp .wpMyWork .myWeek { width: min(500px, 94vw); }
+.myWeek small { display: block; margin-top: 8px; }
+.myWeek textarea {
+  width: 100%;
+  height: min(360px, 44dvh);
+  padding: 10px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.myFinish label { display: grid; gap: 6px; margin: 14px 0 8px; }
+.myFinish input { width: 100%; min-width: 0; border-radius: 8px; border: 1px solid var(--border); min-height: 44px; padding: 8px; }
+.myFinish small { color: var(--muted-foreground); }
+.myFinish footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.myFinish button { padding: 8px 12px; min-height: 44px; }
 .wpMyWork .myStart { padding: 10px 14px; border-radius: 9px; background: var(--wash); color: var(--jade); font-weight: 600; }
 @media (max-width: 600px) {
   .wpMyWork { margin-top: 10px; }

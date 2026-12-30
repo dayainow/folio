@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { connection, createWbsServer, pair, ticket, type Connection } from './wbs'
+import { checkConnection, connection, createWbsServer, pair, ticket, type Connection } from './wbs'
 
 const base = {endpoint:'https://example.org/folio/api/wbs-agent', project:1, client:'Codex' as const}
 const config:Connection = {...base,account:'Editor',token:'x'.repeat(43),expires:123,scope:'read',canReadNotes:true}
@@ -91,4 +91,28 @@ it('compares dates with read scope using only the paired Folio endpoint and no A
     expect(bad.isError).toBe(true)
     expect(requests).toHaveLength(2)
   }finally{await client.close()}
+})
+
+it('marks the first successful MCP request per process, excluding setup and local diagnostics',async()=>{
+  const fetchMock=vi.fn()
+    .mockResolvedValueOnce(Response.json(config))
+    .mockResolvedValueOnce(Response.json(config))
+    .mockResolvedValueOnce(Response.json({}, {status:403}))
+    .mockResolvedValueOnce(Response.json(config))
+    .mockResolvedValueOnce(Response.json(config))
+  vi.stubGlobal('fetch',fetchMock)
+  await pair({...base,ticket:'z'.repeat(43)})
+  expect(await checkConnection(config)).toBe('ok')
+  const client=await open(config)
+  try {
+    await client.listTools()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const failed of [true,false,false]) {
+      const r=await client.callTool({name:'wbs_project',arguments:{}})
+      expect(Boolean(r.isError)).toBe(failed)
+    }
+    expect(fetchMock.mock.calls.map(([,init])=>init.headers['X-Folio-MCP'])).toEqual([
+      undefined,undefined,'first-request','first-request',undefined,
+    ])
+  } finally {await client.close()}
 })

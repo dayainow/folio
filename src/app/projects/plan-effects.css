@@ -1,0 +1,9 @@
+.wp .rp .rpEffects { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+.wp .rpEffects .rpDelay { border-top: 1px solid var(--border); padding-top: 6px; }
+.wp .rpEffects .rpDelay + .rpDelay { margin-top: 4px; }
+.wp .rpEffects .rpTiming { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: 13px; font-variant-numeric: tabular-nums; }
+.wp .rpEffects .rpTiming span:first-child { font-weight: 600; }
+.wp .rpEffects [data-forecast=true] .rpTiming span:first-child { color: var(--jade); }
+.wp .rpEffects summary { padding: 5px 0; font-weight: 600; }
+.wp .rpEffects small { display: block; white-space: normal; }
+.wp .rp .rpConnections summary { cursor: pointer; padding-block: 5px; }
