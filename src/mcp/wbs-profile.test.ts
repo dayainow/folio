@@ -56,7 +56,7 @@ it.each([['Codex','codex mcp add'],['Claude Code','claude mcp add --scope user']
   expect(result.ok).toBe(true)
   expect(result.text).toContain(prefix+' folio-wbs-'+profileKey(profile))
   expect(result.text).toContain(registration(profile, file))
-  expect(result.text).toContain("test'\\''s")
+  expect(result.text).toContain(process.platform === 'win32' ? "test''s" : "test'\\''s")
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(fetchMock).toHaveBeenCalledWith(base.endpoint, expect.objectContaining({
     redirect:'error', body: JSON.stringify({tool:'wbs_project',args:{}}),

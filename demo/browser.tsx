@@ -29,9 +29,14 @@ const LanguageContext = createContext<{locale:Language;setLocale:(value:Language
   locale:"ko", setLocale:()=>{},
 });
 export function PreviewLanguage({children}:{children:ReactNode}) {
-  const [locale,choose]=useState<Language>(navigator.language.startsWith("en") ? "en" : "ko");
+  const [locale,choose]=useState<Language>(() => {
+    const requested = new URLSearchParams(window.location.search).get("lang");
+    if (requested === "ko" || requested === "en") return requested;
+    return /^ko(-|$)/i.test(navigator.language) ? "ko" : "en";
+  });
   useEffect(()=>{
     document.documentElement.lang=locale;
+    document.title = locale === "en" ? "Folio · Project demo" : "Folio · 프로젝트 체험판";
   },[locale]);
   return <LanguageContext.Provider value={{locale,setLocale:choose}}>{children}</LanguageContext.Provider>;
 }

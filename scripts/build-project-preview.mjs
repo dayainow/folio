@@ -43,10 +43,10 @@ const notices = await Promise.all(
       (await readFile("node_modules/" + name + "/LICENSE", "utf8")),
   ),
 );
-const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Folio · 프로젝트 체험판</title><style>${asset(".css")}</style></head>
+<title>Folio · Project demo</title><style>${asset(".css")}</style></head>
 <body><div id="app"></div><noscript><p>JavaScript를 켜고 파일을 다시 열어주세요.</p><p lang="en">Enable JavaScript and reopen this file.</p></noscript>
 <script>${asset(".js")}</script>
 <!-- Third-party notices
