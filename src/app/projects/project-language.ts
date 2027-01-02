@@ -46,7 +46,7 @@ const english = {
   "모든 담당자": "All assignees",
   "↶ 초안 변경 취소 (": "↶ Undo (",
   "↷ 다시 실행 (": "↷ Redo (",
-  "오프라인 체험판 · 탭을 닫거나 새로고침하면 변경 내용이 사라집니다.": "Offline demo · Reloading or closing the tab clears your changes.",
+  "체험판 · 새로고침하거나 탭을 닫으면 예시가 초기화됩니다.": "Demo · Reloading or closing this tab resets the sample.",
   "예시 데이터입니다.": "Sample project.",
   "WBS에서 일정 미정 업무 찾기 →": "Find unscheduled tasks in WBS →",
   "OpenProject에서 업무와 저장된 보기를 불러오고 있습니다.": "Loading tasks and saved views from OpenProject.",

@@ -1,5 +1,7 @@
 # Folio offline project preview
 
+[Open in English](https://dayainow.github.io/folio/?lang=en) · [한국어로 열기](https://dayainow.github.io/folio/?lang=ko)
+
 Extract [Folio.zip](Folio.zip) and open **Folio.html** in a desktop browser. The demo starts in Korean for Korean browsers and English otherwise. Append `?lang=en` or `?lang=ko` to choose a language when sharing a link. Select **EN** or **한국어** to switch for the current session. [English walkthrough](../README.md) · [한국어 안내](../README.ko.md)
 
 The preview bundles the project screen and the sample launch data. It uses an in-memory store for the current tab. Reset, reload, or close the tab to discard edits. The preview does not include the journal, external integrations, or persistent project storage. CSV downloads include task names and owners. Check the file before sharing.

@@ -979,7 +979,7 @@ export default function Projects() {
           {(data.example || preview) && (
             <p>
               {preview ? (
-                <>{tr("오프라인 체험판 · 탭을 닫거나 새로고침하면 변경 내용이 사라집니다.")}{" "}</>
+                <>{tr("체험판 · 새로고침하거나 탭을 닫으면 예시가 초기화됩니다.")}{" "}</>
               ) : tr("예시 데이터입니다.") + " "}
               {data.example && view === 0 && all.some(task => !task.start && !task.end) && (
                 <button className="wpTry" onClick={() => {
@@ -1709,6 +1709,12 @@ export default function Projects() {
               </label>
             </div>
             <div className="wpShiftDates" role="group" aria-label={en ? "Shift dates" : "일정 이동"}>
+              {preview && data.example && edit.id === 7 && !edit.start && !edit.end && (
+                <button type="button" onClick={() => {
+                  const month = todayKey.slice(0, 8);
+                  setEdit({ ...edit, start: month + "17", end: month + "19" });
+                }}>{en ? "Try the 17th–19th" : "이번 달 17~19일로 체험"}</button>
+              )}
               {edit.start || edit.end ? <>
                 <span>{en ? "Shift dates" : "일정 이동"}</span>
                 {[-7, -1, 1, 7].map(offset => {
